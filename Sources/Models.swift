@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Método, zonas y lados
+// MARK: - Método, zonas y caras
 
 enum BrushMethod: String, CaseIterable, Identifiable, Codable {
     case quadrants
@@ -17,10 +17,21 @@ enum Region: String, CaseIterable, Identifiable, Codable {
     var titleKey: String { "region." + rawValue }
 
     static let quadrants: [Region] = [.upperRight, .upperLeft, .lowerLeft, .lowerRight]
+
+    var isUpper: Bool {
+        switch self {
+        case .upperRight, .upperLeft, .frontUpper: return true
+        default: return false
+        }
+    }
+
+    /// Los dientes frontales apenas tienen superficie de masticación: solo fuera y dentro.
+    var hasChewing: Bool { self != .frontUpper && self != .frontLower }
 }
 
+/// Cara del diente que se cepilla.
 enum Side: String, CaseIterable, Codable {
-    case outside, inside
+    case outside, inside, chewing
 
     var titleKey: String { "side." + rawValue }
 }
@@ -30,6 +41,16 @@ enum OrderMode: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
     var titleKey: String { "order." + rawValue }
+}
+
+/// Cómo se indica qué cara toca en cada momento.
+enum SurfaceDisplay: String, CaseIterable, Identifiable, Codable {
+    case diagram   // zona iluminada + mini diagrama de un diente
+    case text      // zona iluminada y solo el texto del anillo
+    case split     // dientes inferiores divididos en bandas (los superiores, solo texto)
+
+    var id: String { rawValue }
+    var titleKey: String { "display." + rawValue }
 }
 
 enum Appearance: String, CaseIterable, Identifiable, Codable {
@@ -75,13 +96,18 @@ enum TimeFormat {
 // MARK: - Preferencias
 
 struct Preferences: Codable, Equatable {
+    static let defaultSurfaceSeconds = 10
+
     var method: BrushMethod = .quadrants
-    /// Segundos por lado (exterior o interior) cuando una zona no tiene tiempo propio.
-    var defaultSeconds: Int = 30
-    /// Tiempo propio por zona, indexado por `Region.rawValue`.
+    /// Segundos de cada cara (por `Side.rawValue`). Con 0 esa cara se omite.
+    var surfaceSeconds: [String: Int] = [:]
+    /// Tiempo propio de una zona (por `Region.rawValue`); si existe, se usa en todas sus caras.
     var zoneSeconds: [String: Int] = [:]
     var orderMode: OrderMode = .random
     var fixedOrder: [Region] = [.frontUpper, .frontLower, .upperRight, .upperLeft, .lowerLeft, .lowerRight]
+    /// Orden de las caras dentro de cada zona.
+    var surfaceOrder: [Side] = [.outside, .inside, .chewing]
+    var surfaceDisplay: SurfaceDisplay = .diagram
     var soundEnabled: Bool = true
     var hapticsEnabled: Bool = true
     var keepScreenOn: Bool = true
@@ -89,16 +115,18 @@ struct Preferences: Codable, Equatable {
 
     init() {}
 
-    // Decodificación tolerante: si añadimos ajustes nuevos en el futuro,
-    // los datos guardados antiguos siguen cargando sin perder nada.
+    // Decodificación tolerante: los ajustes nuevos toman su valor por defecto
+    // y los guardados antiguos siguen cargando sin perder nada.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Preferences()
         method = try c.decodeIfPresent(BrushMethod.self, forKey: .method) ?? d.method
-        defaultSeconds = try c.decodeIfPresent(Int.self, forKey: .defaultSeconds) ?? d.defaultSeconds
+        surfaceSeconds = try c.decodeIfPresent([String: Int].self, forKey: .surfaceSeconds) ?? d.surfaceSeconds
         zoneSeconds = try c.decodeIfPresent([String: Int].self, forKey: .zoneSeconds) ?? d.zoneSeconds
         orderMode = try c.decodeIfPresent(OrderMode.self, forKey: .orderMode) ?? d.orderMode
         fixedOrder = try c.decodeIfPresent([Region].self, forKey: .fixedOrder) ?? d.fixedOrder
+        surfaceOrder = try c.decodeIfPresent([Side].self, forKey: .surfaceOrder) ?? d.surfaceOrder
+        surfaceDisplay = try c.decodeIfPresent(SurfaceDisplay.self, forKey: .surfaceDisplay) ?? d.surfaceDisplay
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? d.soundEnabled
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? d.hapticsEnabled
         keepScreenOn = try c.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? d.keepScreenOn
@@ -110,12 +138,23 @@ struct Preferences: Codable, Equatable {
         method == .quadrants ? Region.quadrants : Region.allCases
     }
 
-    /// Segundos por lado para una zona (valor propio o el general).
-    func seconds(for region: Region) -> Int {
-        max(5, zoneSeconds[region.rawValue] ?? defaultSeconds)
+    /// Segundos de una cara (0 = desactivada).
+    func seconds(for side: Side) -> Int {
+        max(0, surfaceSeconds[side.rawValue] ?? Self.defaultSurfaceSeconds)
     }
 
-    /// Orden fijo del usuario, restringido a las zonas visibles y siempre completo.
+    /// Segundos de una cara concreta de una zona (el tiempo propio de la zona manda).
+    func seconds(for region: Region, side: Side) -> Int {
+        if let own = zoneSeconds[region.rawValue] { return max(5, own) }
+        return seconds(for: side)
+    }
+
+    /// ¿Se cepilla esa cara en esa zona?
+    func includes(_ side: Side, in region: Region) -> Bool {
+        seconds(for: side) > 0 && (side != .chewing || region.hasChewing)
+    }
+
+    /// Orden fijo de zonas del usuario, restringido a las visibles y siempre completo.
     func orderedRegions() -> [Region] {
         let visible = visibleRegions
         let known = fixedOrder.filter { visible.contains($0) }
@@ -123,21 +162,31 @@ struct Preferences: Codable, Equatable {
         return known + missing
     }
 
-    func makePlan() -> BrushPlan {
+    /// Orden de caras del usuario, sin repetidos y siempre completo.
+    func orderedSurfaces() -> [Side] {
+        var seen = Set<Side>()
+        var result: [Side] = []
+        for side in surfaceOrder + Side.allCases where !seen.contains(side) {
+            seen.insert(side)
+            result.append(side)
+        }
+        return result
+    }
+
+    func makePlan(shuffle: Bool = true) -> BrushPlan {
         let regions: [Region]
         switch orderMode {
-        case .random: regions = visibleRegions.shuffled()
+        case .random: regions = shuffle ? visibleRegions.shuffled() : visibleRegions
         case .fixed: regions = orderedRegions()
         }
+        let surfaces = orderedSurfaces()
         let areas = regions.flatMap { region in
-            Side.allCases.map { side in
-                BrushArea(region: region, side: side, seconds: seconds(for: region))
+            surfaces.filter { includes($0, in: region) }.map { side in
+                BrushArea(region: region, side: side, seconds: seconds(for: region, side: side))
             }
         }
         return BrushPlan(areas: areas, method: method)
     }
 
-    var totalSeconds: Int {
-        visibleRegions.reduce(0) { $0 + seconds(for: $1) * Side.allCases.count }
-    }
+    var totalSeconds: Int { makePlan(shuffle: false).totalSeconds }
 }

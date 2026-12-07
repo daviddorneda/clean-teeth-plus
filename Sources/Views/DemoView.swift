@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Demostración animada de los dos métodos de cepillado sobre la boca 3D.
 struct DemoView: View {
+    @EnvironmentObject private var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
     @State private var method: BrushMethod = .quadrants
     @State private var replayToken = 0
@@ -17,7 +18,7 @@ struct DemoView: View {
                 .pickerStyle(.segmented)
 
                 // `.id` recrea el reproductor al cambiar de método o al repetir.
-                DemoPlayer(method: method) { replayToken += 1 }
+                DemoPlayer(method: method, prefs: settings.prefs) { replayToken += 1 }
                     .id("\(method.rawValue)-\(replayToken)")
             }
             .padding()
@@ -35,33 +36,34 @@ struct DemoView: View {
 @MainActor
 private struct DemoPlayer: View {
     let method: BrushMethod
+    let display: SurfaceDisplay
     let onReplay: () -> Void
     @StateObject private var session: BrushingSession
 
-    init(method: BrushMethod, onReplay: @escaping () -> Void) {
+    init(method: BrushMethod, prefs: Preferences, onReplay: @escaping () -> Void) {
         self.method = method
+        self.display = prefs.surfaceDisplay
         self.onReplay = onReplay
-        _session = StateObject(wrappedValue: BrushingSession(plan: Self.demoPlan(for: method)))
+        _session = StateObject(wrappedValue: BrushingSession(plan: Self.demoPlan(for: method, prefs: prefs)))
     }
 
-    /// Orden fijo y 3 segundos por lado, para que la demo dure poco.
-    private static func demoPlan(for method: BrushMethod) -> BrushPlan {
-        let regions: [Region] = method == .quadrants
-            ? Region.quadrants
-            : [.frontUpper, .frontLower] + Region.quadrants
-        let areas = regions.flatMap { region in
-            Side.allCases.map { BrushArea(region: region, side: $0, seconds: 3) }
-        }
-        return BrushPlan(areas: areas, method: method)
+    /// Orden fijo, las tres caras (en tu orden de ajustes) y 3 segundos cada una, para que la demo dure poco.
+    private static func demoPlan(for method: BrushMethod, prefs: Preferences) -> BrushPlan {
+        var demo = prefs
+        demo.method = method
+        demo.orderMode = .fixed
+        demo.zoneSeconds = [:]
+        for side in Side.allCases { demo.surfaceSeconds[side.rawValue] = 3 }
+        return demo.makePlan()
     }
 
     var body: some View {
         VStack(spacing: 12) {
             MouthArtView(plan: session.plan,
                          index: session.index,
-                         areaProgress: session.areaProgress,
                          finished: session.state == .finished,
-                         highlight: true)
+                         highlight: true,
+                         display: display)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             caption

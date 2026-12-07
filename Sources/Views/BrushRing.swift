@@ -80,7 +80,7 @@ struct BrushRing<Center: View>: View {
     private func angles(_ i: Int) -> (start: Double, end: Double) {
         let n = Double(max(plan.areas.count, 1))
         let span = 360 / n
-        let gap = n > 8 ? 3.0 : 4.5
+        let gap = n > 12 ? 2.5 : (n > 8 ? 3.0 : 4.5)
         let start = -90 + Double(i) * span + gap / 2
         return (start, start + span - gap)
     }

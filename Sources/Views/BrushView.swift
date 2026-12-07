@@ -17,9 +17,9 @@ struct BrushView: View {
 
             MouthArtView(plan: session.plan,
                          index: session.index,
-                         areaProgress: session.areaProgress,
                          finished: finished,
-                         highlight: started)
+                         highlight: started,
+                         display: settings.prefs.surfaceDisplay)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 6)
 
@@ -40,7 +40,7 @@ struct BrushView: View {
             SettingsView().environmentObject(settings)
         }
         .sheet(isPresented: $showDemo) {
-            DemoView()
+            DemoView().environmentObject(settings)
         }
     }
 

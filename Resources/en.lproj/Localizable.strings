@@ -27,7 +27,7 @@
 "settings.time" = "Time";
 "settings.defaultSeconds" = "Seconds per side";
 "settings.zones" = "Time per zone";
-"settings.zones.hint" = "Seconds for each side (outside and inside) of a zone. Zones you don't change use the general time.";
+"settings.zones.hint" = "Own time for each surface of a zone. Zones you don't change use the per-surface time.";
 "settings.resetZones" = "Reset to general time";
 "settings.order" = "Order";
 "order.random" = "Random";
@@ -53,3 +53,15 @@
 
 "brushing.stop" = "Stop";
 "brushing.restart" = "Brush again";
+"side.chewing" = "Chewing";
+"settings.surfaceTime" = "Time per surface";
+"settings.surfaceTime.hint" = "Seconds for each tooth surface in every zone. At 0 s that surface is skipped. Front teeth only have outside and inside.";
+"settings.off" = "Skip";
+"settings.auto" = "Per surface";
+"settings.surfaceOrder" = "Surface order";
+"settings.surfaceOrder.hint" = "Order of the surfaces within each zone. Recommended: outside, inside, chewing.";
+"settings.display" = "Show current surface";
+"settings.display.hint" = "How to see which surface is next: a mini tooth diagram in the mouth centre, text only in the ring, or bands on the lower teeth.";
+"display.diagram" = "Mini tooth diagram";
+"display.text" = "Text only";
+"display.split" = "Bands on teeth";

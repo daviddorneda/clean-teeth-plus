@@ -3,7 +3,9 @@
 
   1. Resources/Assets.xcassets/MouthLines.imageset/mouth.png : solo las líneas, con
      transparencia (se tiñe de negro o blanco según el modo claro/oscuro).
-  2. Sources/Generated/MouthArtData.swift : el polígono de cada diente, para iluminarlo.
+  2. Sources/Generated/MouthArtData.swift : el polígono de cada diente (para iluminar zonas),
+     las bandas exterior / masticación / interior de los dientes inferiores y el hueco central
+     de la boca (donde se dibuja el mini diagrama de la cara actual).
 
 Cada diente es una región cerrada entre líneas. La imagen original puede tener un
 contorno rojo de ejemplo: se ignora al extraer las líneas.
@@ -34,6 +36,41 @@ SEQUENCES = {
     (1, 0): [29, 27, 24, 22, 20, 18, 16],
     (1, 1): [30, 31, 28, 26, 25, 23, 21, 19, 17],
 }
+
+
+def clip(poly, n, d):
+    """Sutherland-Hodgman: conserva los puntos con dot(p, n) >= d."""
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        da, db = float(a @ n) - d, float(b @ n) - d
+        if da >= 0:
+            out.append(a)
+        if (da >= 0) != (db >= 0):
+            out.append(a + (b - a) * (da / (da - db)))
+    return out
+
+
+def slab(poly, n, lo, hi):
+    """Parte del polígono con lo <= dot(p, n) <= hi."""
+    part = clip(poly, n, lo)
+    return clip(part, -n, -hi) if len(part) >= 3 else []
+
+
+def bands(poly_xy, opening, fractions):
+    """Divide un diente en franjas desde el exterior (lejos del hueco) hacia el interior."""
+    poly = [np.array(p, float) for p in poly_xy]
+    c = np.mean(poly, axis=0)
+    u = np.array(opening, float) - c
+    u /= np.linalg.norm(u)
+    ts = [float((p - c) @ u) for p in poly]
+    lo, hi = min(ts), max(ts)
+    cuts = [lo] + [lo + f * (hi - lo) for f in fractions] + [hi]
+    out = []
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        part = slab([p - c for p in poly], u, a, b)
+        out.append([tuple(q + c) for q in part])
+    return out
 
 
 def load():
@@ -97,13 +134,24 @@ def main():
     k = 1000.0 / cw
     height = ch * k
     by_label = {i: m for i, m in enumerate(regions)}
-    polys = {}
+    polys, tooth_mask, raw = {}, np.zeros(gray.shape, np.uint8), []
     for i, mask in by_label.items():
         grown = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2)
+        tooth_mask |= grown
         cs, _ = cv2.findContours(grown, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         c = max(cs, key=cv2.contourArea)
         c = cv2.approxPolyDP(c, 0.9, True)[:, 0, :].astype(float)
+        raw.append(c)
         polys[i] = [((x - x0) * k, (y - y0) * k) for x, y in c]
+
+    # hueco central de la boca: el círculo vacío más grande dentro del casco de los dientes
+    hull_mask = np.zeros(gray.shape, np.uint8)
+    cv2.fillConvexPoly(hull_mask, cv2.convexHull(np.vstack(raw).astype(np.int32)), 1)
+    empty = ((hull_mask == 1) & (tooth_mask == 0) & (alpha < 60)).astype(np.uint8)
+    dist = cv2.distanceTransform(empty, cv2.DIST_L2, 5)
+    oy, ox = np.unravel_index(int(np.argmax(dist)), dist.shape)
+    opening = ((ox - x0) * k, (oy - y0) * k)
+    opening_radius = float(dist.max()) * k
 
     teeth = []
     for (arch, flank), seq in SEQUENCES.items():
@@ -119,16 +167,33 @@ def main():
            "        let flank: Int     // 0 derecha del usuario (izquierda en pantalla), 1 izquierda",
            "        let index: Int     // 0 incisivo central ... 7 muela del juicio",
            "        let outline: [CGPoint]",
+           "        /// Solo dientes inferiores: exterior, masticación, interior (30/40/30 %).",
+           "        let bands3: [[CGPoint]]",
+           "        /// Solo dientes inferiores: exterior, interior (50/50 %), para los frontales.",
+           "        let bands2: [[CGPoint]]",
            "    }", "",
-           f"    static let size = CGSize(width: 1000.0, height: {height:.1f})", "",
+           f"    static let size = CGSize(width: 1000.0, height: {height:.1f})",
+           f"    /// Centro y radio del hueco vacío de la boca.",
+           f"    static let opening = CGPoint(x: {opening[0]:.1f}, y: {opening[1]:.1f})",
+           f"    static let openingRadius: CGFloat = {opening_radius:.1f}", "",
            "    /// Convierte [x0, y0, x1, y1, ...] en puntos.",
            "    private static func pts(_ v: [Double]) -> [CGPoint] {",
            "        stride(from: 0, to: v.count - 1, by: 2).map { CGPoint(x: v[$0], y: v[$0 + 1]) }",
            "    }", "",
            "    static let teeth: [Tooth] = ["]
+    def flat(poly):
+        return "pts([" + ", ".join(f"{c:.1f}" for p in poly for c in p) + "])"
+
     for arch, flank, idx, poly in teeth:
-        flat = ", ".join(f"{c:.1f}" for p in poly for c in p)
-        out.append(f"        Tooth(arch: {arch}, flank: {flank}, index: {idx}, outline: pts([{flat}])),")
+        if arch == 1:
+            b3 = bands(poly, opening, [0.30, 0.70])
+            b2 = bands(poly, opening, [0.50])
+        else:
+            b3, b2 = [], []
+        out.append(f"        Tooth(arch: {arch}, flank: {flank}, index: {idx},")
+        out.append(f"              outline: {flat(poly)},")
+        out.append(f"              bands3: [{', '.join(flat(b) for b in b3)}],")
+        out.append(f"              bands2: [{', '.join(flat(b) for b in b2)}]),")
     out += ["    ]", "}"]
     OUT_SWIFT.parent.mkdir(parents=True, exist_ok=True)
     OUT_SWIFT.write_text("\n".join(out) + "\n")
@@ -141,6 +206,12 @@ def main():
             col = [int(v) for v in rng.integers(90, 200, 3)] if (arch, flank) != (1, 0) else [200, 170, 80]
             pts = np.array(poly, np.int32)
             cv2.fillPoly(canvas, [pts], col if idx < 3 else [int(c * 0.6) for c in col])
+        for arch, flank, idx, poly in teeth:
+            if arch == 1:
+                for band, colr in zip(bands(poly, opening, [0.30, 0.70]), [(60, 60, 220), (60, 200, 60), (220, 120, 40)]):
+                    if len(band) >= 3:
+                        cv2.fillPoly(canvas, [np.array(band, np.int32)], colr)
+        cv2.circle(canvas, (int(opening[0]), int(opening[1])), int(opening_radius), (0, 200, 255), 2)
         lines = cv2.resize(big, (1000, int(height)))
         white = np.full_like(canvas[:lines.shape[0]], 255)
         a = (lines.astype(float) / 255)[:, :, None]

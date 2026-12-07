@@ -27,7 +27,7 @@
 "settings.time" = "Tiempo";
 "settings.defaultSeconds" = "Segundos por lado";
 "settings.zones" = "Tiempo por zona";
-"settings.zones.hint" = "Segundos de cada lado (exterior e interior) de una zona. Las zonas que no cambies usan el tiempo general.";
+"settings.zones.hint" = "Tiempo propio de cada cara de una zona. Las zonas que no cambies usan el tiempo por cara.";
 "settings.resetZones" = "Volver al tiempo general";
 "settings.order" = "Orden";
 "order.random" = "Aleatorio";
@@ -53,3 +53,15 @@
 
 "brushing.stop" = "Detener";
 "brushing.restart" = "Cepillar de nuevo";
+"side.chewing" = "Masticación";
+"settings.surfaceTime" = "Tiempo por cara";
+"settings.surfaceTime.hint" = "Segundos de cada cara del diente en cada zona. Con 0 s esa cara se omite. Los dientes frontales solo tienen exterior e interior.";
+"settings.off" = "Omitir";
+"settings.auto" = "Por cara";
+"settings.surfaceOrder" = "Orden de las caras";
+"settings.surfaceOrder.hint" = "Orden en que se cepillan las caras dentro de cada zona. Recomendado: exterior, interior, masticación.";
+"settings.display" = "Indicar la cara actual";
+"settings.display.hint" = "Cómo ver qué cara toca: un mini diagrama en el centro de la boca, solo texto en el anillo, o bandas sobre los dientes inferiores.";
+"display.diagram" = "Mini diagrama de diente";
+"display.text" = "Solo texto";
+"display.split" = "Bandas en los dientes";

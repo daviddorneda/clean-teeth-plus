@@ -1,17 +1,20 @@
 import SwiftUI
 
-/// Boca ilustrada (sin fondo). Los dientes vienen de `MouthArtData`, generado por
-/// `tools/extract_mouth_art.py` a partir de tools/source/mouth_light.jpg. Mientras dura una zona, sus dientes se iluminan uno a uno.
+/// Boca ilustrada (sin fondo). Las líneas son un PNG con transparencia (se tiñe de negro o blanco
+/// según el modo) y los polígonos de los dientes vienen de `MouthArtData`, generado por
+/// `tools/extract_mouth_art.py` a partir de tools/source/mouth_light.jpg.
+///
+/// Se ilumina la ZONA entera (un cuadrante o los frontales) mientras dura. Según `display`,
+/// la cara que toca se indica con un mini diagrama, solo con texto, o con bandas en los dientes.
 struct MouthArtView: View {
     let plan: BrushPlan
     let index: Int
-    /// Avance (0...1) dentro de la zona activa.
-    let areaProgress: Double
     let finished: Bool
-    /// Falso en reposo: todos los dientes en blanco.
+    /// Falso en reposo: ninguna zona iluminada.
     let highlight: Bool
+    let display: SurfaceDisplay
 
-    private enum ToothState { case idle, partial, active, done }
+    private enum ZoneState { case idle, active, done }
     private typealias Tooth = MouthArtData.Tooth
 
     @Environment(\.colorScheme) private var colorScheme
@@ -36,39 +39,60 @@ struct MouthArtView: View {
                 return path
             }
 
-            // 1) Zonas iluminadas, por debajo del dibujo.
-            let ranks = sweepRanks()
+            let area = self.activeArea
+            let glow = StrokeStyle(lineWidth: max(2, scale * 7), lineJoin: .round)
+
+            // Zonas iluminadas, por debajo del dibujo.
             for tooth in MouthArtData.teeth {
-                let state = self.state(of: tooth, ranks: ranks)
-                guard state != .idle else { continue }
-                let shape = polygon(tooth.outline)
-                context.fill(shape, with: .color(fillColor(for: state)))
-                if state == .active {
-                    context.stroke(shape, with: .color(Palette.teal.opacity(0.85)),
-                                   style: StrokeStyle(lineWidth: max(2, scale * 7), lineJoin: .round))
+                let zone = self.zoneState(self.region(of: tooth))
+                guard zone != .idle else { continue }
+                let whole = polygon(tooth.outline)
+
+                if zone == .done {
+                    context.fill(whole, with: .color(Palette.teal.opacity(0.22)))
+                    continue
+                }
+
+                if self.display == .split, let side = area?.side {
+                    // Zona en tono suave y, encima, la cara que toca.
+                    context.fill(whole, with: .color(Palette.teal.opacity(0.14)))
+                    if tooth.arch == 1 {
+                        if let band = self.band(of: tooth, side: side) {
+                            context.fill(polygon(band), with: .color(Palette.teal.opacity(0.80)))
+                        }
+                    } else if side == .outside {
+                        // En la arcada superior solo se ve la cara de fuera.
+                        context.fill(whole, with: .color(Palette.teal.opacity(0.60)))
+                    } else {
+                        // Cara que no se ve en el dibujo: contorno discontinuo.
+                        context.stroke(whole, with: .color(Palette.teal.opacity(0.9)),
+                                       style: StrokeStyle(lineWidth: max(2, scale * 5), lineJoin: .round, dash: [6, 5]))
+                    }
+                } else {
+                    context.fill(whole, with: .color(Palette.teal.opacity(0.50)))
+                    context.stroke(whole, with: .color(Palette.teal.opacity(0.85)), style: glow)
                 }
             }
 
-            // 2) Dibujo de líneas, teñido según el modo claro/oscuro.
+            // Dibujo de líneas, teñido según el modo claro u oscuro.
             var lines = context.resolve(Image("MouthLines").renderingMode(.template))
-            lines.shading = .color(colorScheme == .dark ? Color.white : Color.black)
+            lines.shading = .color(self.colorScheme == .dark ? Color.white : Color.black)
             context.draw(lines, in: rect)
+
+            // Mini diagrama de la cara actual, en el hueco central de la boca.
+            if self.display == .diagram, let area {
+                self.drawDiagram(&context, area: area, rect: rect, scale: scale)
+            }
         }
         .accessibilityHidden(true)
     }
 
-    // MARK: Colores
+    // MARK: Estado
 
-    private func fillColor(for state: ToothState) -> Color {
-        switch state {
-        case .idle: return .clear
-        case .partial: return Palette.teal.opacity(0.14)
-        case .active: return Palette.teal.opacity(0.60)
-        case .done: return Palette.teal.opacity(0.28)
-        }
+    private var activeArea: BrushArea? {
+        guard highlight, !finished, plan.areas.indices.contains(index) else { return nil }
+        return plan.areas[index]
     }
-
-    // MARK: Qué diente va con qué zona
 
     private func region(of tooth: Tooth) -> Region {
         if plan.method == .frontAndMolars && tooth.index < 3 {
@@ -82,46 +106,96 @@ struct MouthArtView: View {
         }
     }
 
-    private func key(of tooth: Tooth) -> Int { tooth.arch * 100 + tooth.flank * 10 + tooth.index }
-
-    /// Orden en que se iluminan los dientes de cada zona: de delante hacia atrás
-    /// (y en los frontales, de derecha a izquierda).
-    private func sweepRanks() -> [Int: (rank: Int, count: Int)] {
-        var groups: [Region: [Tooth]] = [:]
-        for tooth in MouthArtData.teeth { groups[region(of: tooth), default: []].append(tooth) }
-
-        var result: [Int: (rank: Int, count: Int)] = [:]
-        for (region, teeth) in groups {
-            let isFront = region == .frontUpper || region == .frontLower
-            let ordered = teeth.sorted { a, b in
-                func order(_ t: Tooth) -> Int {
-                    isFront ? (t.flank == 0 ? 10 - t.index : 11 + t.index) : t.index
-                }
-                return order(a) < order(b)
-            }
-            for (i, tooth) in ordered.enumerated() { result[key(of: tooth)] = (i, ordered.count) }
-        }
-        return result
+    private func isFront(_ tooth: Tooth) -> Bool {
+        plan.method == .frontAndMolars && tooth.index < 3
     }
 
-    private func state(of tooth: Tooth, ranks: [Int: (rank: Int, count: Int)]) -> ToothState {
+    /// Una zona está activa desde su primera cara hasta su última, y hecha después.
+    private func zoneState(_ region: Region) -> ZoneState {
         guard highlight else { return .idle }
-        let r = region(of: tooth)
-        guard let outsideIndex = plan.areas.firstIndex(where: { $0.region == r && $0.side == .outside }) else {
-            return .idle
-        }
-        let insideIndex = plan.areas.firstIndex(where: { $0.region == r && $0.side == .inside })
-        let last = insideIndex ?? outsideIndex
-
+        let indices = plan.areas.indices.filter { plan.areas[$0].region == region }
+        guard let first = indices.first, let last = indices.last else { return .idle }
         if finished || index > last { return .done }
+        return index >= first ? .active : .idle
+    }
 
-        let reached: Bool = {
-            guard let info = ranks[key(of: tooth)] else { return false }
-            return areaProgress * Double(info.count) > Double(info.rank)
-        }()
+    /// Banda de un diente inferior que corresponde a la cara actual.
+    private func band(of tooth: Tooth, side: Side) -> [CGPoint]? {
+        if isFront(tooth) {
+            guard tooth.bands2.count == 2 else { return nil }
+            switch side {
+            case .outside: return tooth.bands2[0]
+            case .inside: return tooth.bands2[1]
+            case .chewing: return nil
+            }
+        }
+        guard tooth.bands3.count == 3 else { return nil }
+        switch side {
+        case .outside: return tooth.bands3[0]
+        case .chewing: return tooth.bands3[1]
+        case .inside: return tooth.bands3[2]
+        }
+    }
 
-        if index == outsideIndex { return reached ? .active : .idle }
-        if index == insideIndex { return reached ? .active : .partial }
-        return .idle
+    // MARK: Mini diagrama
+
+    /// Un diente de perfil: pared exterior a la izquierda, pared interior a la derecha y
+    /// la cara de masticación arriba (en los superiores se voltea). Marca la cara actual.
+    private func drawDiagram(_ context: inout GraphicsContext, area: BrushArea, rect: CGRect, scale: CGFloat) {
+        let side = min(max(MouthArtData.openingRadius * scale * 1.2, 56), 130)
+        let origin = CGPoint(x: rect.minX + MouthArtData.opening.x * scale - side / 2,
+                             y: rect.minY + MouthArtData.opening.y * scale - side / 2)
+        let upper = area.region.isUpper
+        let ink: Color = colorScheme == .dark ? .white : .black
+        let lineWidth = side * 0.035
+
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: origin.x + x * side / 100, y: origin.y + (upper ? 100 - y : y) * side / 100)
+        }
+
+        var crown = Path()
+        crown.move(to: pt(22, 72))
+        crown.addLine(to: pt(22, 38))
+        crown.addQuadCurve(to: pt(34, 28), control: pt(22, 28))
+        crown.addLine(to: pt(42, 36))
+        crown.addLine(to: pt(50, 28))
+        crown.addLine(to: pt(58, 36))
+        crown.addLine(to: pt(66, 28))
+        crown.addQuadCurve(to: pt(78, 38), control: pt(78, 28))
+        crown.addLine(to: pt(78, 72))
+        crown.closeSubpath()
+
+        var roots = Path()
+        roots.move(to: pt(28, 72)); roots.addLine(to: pt(34, 98)); roots.addLine(to: pt(46, 72))
+        roots.move(to: pt(54, 72)); roots.addLine(to: pt(66, 98)); roots.addLine(to: pt(72, 72))
+
+        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+        context.stroke(crown, with: .color(ink.opacity(0.85)), style: style)
+        context.stroke(roots, with: .color(ink.opacity(0.85)), style: style)
+
+        func surface(_ s: Side) -> Path {
+            var p = Path()
+            switch s {
+            case .outside:
+                p.move(to: pt(14, 72)); p.addLine(to: pt(14, 40))
+                p.addQuadCurve(to: pt(30, 20), control: pt(14, 22))
+            case .inside:
+                p.move(to: pt(86, 72)); p.addLine(to: pt(86, 40))
+                p.addQuadCurve(to: pt(70, 20), control: pt(86, 22))
+            case .chewing:
+                p.move(to: pt(22, 30)); p.addLine(to: pt(34, 20)); p.addLine(to: pt(42, 28))
+                p.addLine(to: pt(50, 20)); p.addLine(to: pt(58, 28)); p.addLine(to: pt(66, 20))
+                p.addLine(to: pt(78, 30))
+            }
+            return p
+        }
+
+        for s in Side.allCases {
+            let active = s == area.side
+            context.stroke(surface(s),
+                           with: .color(active ? Palette.teal : ink.opacity(0.22)),
+                           style: StrokeStyle(lineWidth: active ? lineWidth * 2.4 : lineWidth * 0.8,
+                                              lineCap: .round, lineJoin: .round))
+        }
     }
 }

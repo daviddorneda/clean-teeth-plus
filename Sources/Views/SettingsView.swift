@@ -8,9 +8,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 methodSection
-                timeSection
+                surfaceTimeSection
                 zonesSection
                 orderSection
+                surfaceOrderSection
+                displaySection
                 feedbackSection
                 appearanceSection
             }
@@ -37,15 +39,21 @@ struct SettingsView: View {
         }
     }
 
-    private var timeSection: some View {
-        Section("settings.time") {
-            Stepper(value: $settings.prefs.defaultSeconds, in: 5...120, step: 5) {
-                HStack {
-                    Text("settings.defaultSeconds")
-                    Spacer()
-                    Text(verbatim: "\(settings.prefs.defaultSeconds) s")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+    private var surfaceTimeSection: some View {
+        Section {
+            ForEach(Side.allCases, id: \.self) { side in
+                Stepper(value: surfaceBinding(side), in: 0...120, step: 5) {
+                    HStack {
+                        Text(LocalizedStringKey(side.titleKey))
+                        Spacer()
+                        if settings.prefs.seconds(for: side) == 0 {
+                            Text("settings.off").foregroundStyle(.secondary)
+                        } else {
+                            Text(verbatim: "\(settings.prefs.seconds(for: side)) s")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
                 }
             }
             HStack {
@@ -55,6 +63,10 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
+        } header: {
+            Text("settings.surfaceTime")
+        } footer: {
+            Text("settings.surfaceTime.hint")
         }
     }
 
@@ -65,11 +77,13 @@ struct SettingsView: View {
                     HStack {
                         Text(LocalizedStringKey(region.titleKey))
                         Spacer()
-                        Text(verbatim: "\(settings.prefs.seconds(for: region)) s")
-                            .foregroundStyle(
-                                settings.prefs.zoneSeconds[region.rawValue] == nil ? Color.secondary : Color.accentColor
-                            )
-                            .monospacedDigit()
+                        if let own = settings.prefs.zoneSeconds[region.rawValue] {
+                            Text(verbatim: "\(own) s")
+                                .foregroundStyle(Color.accentColor)
+                                .monospacedDigit()
+                        } else {
+                            Text("settings.auto").foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -98,9 +112,9 @@ struct SettingsView: View {
                     HStack {
                         Text(LocalizedStringKey(region.titleKey))
                         Spacer()
-                        Button { move(region, by: -1) } label: { Image(systemName: "chevron.up") }
+                        Button { moveRegion(region, by: -1) } label: { Image(systemName: "chevron.up") }
                             .buttonStyle(.borderless)
-                        Button { move(region, by: 1) } label: { Image(systemName: "chevron.down") }
+                        Button { moveRegion(region, by: 1) } label: { Image(systemName: "chevron.down") }
                             .buttonStyle(.borderless)
                     }
                 }
@@ -109,6 +123,41 @@ struct SettingsView: View {
             Text("settings.order")
         } footer: {
             Text(LocalizedStringKey(settings.prefs.orderMode == .random ? "order.random.hint" : "order.fixed.hint"))
+        }
+    }
+
+    private var surfaceOrderSection: some View {
+        Section {
+            ForEach(settings.prefs.orderedSurfaces(), id: \.self) { side in
+                HStack {
+                    Text(LocalizedStringKey(side.titleKey))
+                    Spacer()
+                    Button { moveSurface(side, by: -1) } label: { Image(systemName: "chevron.up") }
+                        .buttonStyle(.borderless)
+                    Button { moveSurface(side, by: 1) } label: { Image(systemName: "chevron.down") }
+                        .buttonStyle(.borderless)
+                }
+            }
+        } header: {
+            Text("settings.surfaceOrder")
+        } footer: {
+            Text("settings.surfaceOrder.hint")
+        }
+    }
+
+    private var displaySection: some View {
+        Section {
+            Picker("settings.display", selection: $settings.prefs.surfaceDisplay) {
+                ForEach(SurfaceDisplay.allCases) { display in
+                    Text(LocalizedStringKey(display.titleKey)).tag(display)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            Text("settings.display")
+        } footer: {
+            Text("settings.display.hint")
         }
     }
 
@@ -133,18 +182,32 @@ struct SettingsView: View {
 
     // MARK: Ayudas
 
+    private func surfaceBinding(_ side: Side) -> Binding<Int> {
+        Binding(
+            get: { settings.prefs.seconds(for: side) },
+            set: { settings.prefs.surfaceSeconds[side.rawValue] = $0 }
+        )
+    }
+
     private func zoneBinding(_ region: Region) -> Binding<Int> {
         Binding(
-            get: { settings.prefs.seconds(for: region) },
+            get: { settings.prefs.zoneSeconds[region.rawValue] ?? Preferences.defaultSurfaceSeconds },
             set: { settings.prefs.zoneSeconds[region.rawValue] = $0 }
         )
     }
 
-    private func move(_ region: Region, by delta: Int) {
+    private func moveRegion(_ region: Region, by delta: Int) {
         var order = settings.prefs.orderedRegions()
         guard let i = order.firstIndex(of: region), order.indices.contains(i + delta) else { return }
         order.swapAt(i, i + delta)
         let hidden = settings.prefs.fixedOrder.filter { !order.contains($0) }
         settings.prefs.fixedOrder = order + hidden
+    }
+
+    private func moveSurface(_ side: Side, by delta: Int) {
+        var order = settings.prefs.orderedSurfaces()
+        guard let i = order.firstIndex(of: side), order.indices.contains(i + delta) else { return }
+        order.swapAt(i, i + delta)
+        settings.prefs.surfaceOrder = order
     }
 }
