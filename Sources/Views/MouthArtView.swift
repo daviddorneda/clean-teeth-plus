@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Boca ilustrada (sin fondo). Los dientes vienen de `MouthArtData`, generado por
-/// `tools/make_mouth_art.py`. Mientras dura una zona, sus dientes se iluminan uno a uno.
+/// `tools/extract_mouth_art.py` a partir de tools/source/mouth_light.jpg. Mientras dura una zona, sus dientes se iluminan uno a uno.
 struct MouthArtView: View {
     let plan: BrushPlan
     let index: Int
@@ -14,55 +14,57 @@ struct MouthArtView: View {
     private enum ToothState { case idle, partial, active, done }
     private typealias Tooth = MouthArtData.Tooth
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         Canvas { context, size in
             let art = MouthArtData.size
             let scale = min(size.width / art.width, size.height / art.height)
-            let ox = (size.width - art.width * scale) / 2
-            let oy = (size.height - art.height * scale) / 2
+            let rect = CGRect(x: (size.width - art.width * scale) / 2,
+                              y: (size.height - art.height * scale) / 2,
+                              width: art.width * scale,
+                              height: art.height * scale)
 
-            func map(_ p: CGPoint) -> CGPoint { CGPoint(x: ox + p.x * scale, y: oy + p.y * scale) }
-            func path(_ points: [CGPoint], closed: Bool) -> Path {
+            func polygon(_ points: [CGPoint]) -> Path {
                 var path = Path()
                 guard let first = points.first else { return path }
-                path.move(to: map(first))
-                for p in points.dropFirst() { path.addLine(to: map(p)) }
-                if closed { path.closeSubpath() }
+                path.move(to: CGPoint(x: rect.minX + first.x * scale, y: rect.minY + first.y * scale))
+                for p in points.dropFirst() {
+                    path.addLine(to: CGPoint(x: rect.minX + p.x * scale, y: rect.minY + p.y * scale))
+                }
+                path.closeSubpath()
                 return path
             }
 
+            // 1) Zonas iluminadas, por debajo del dibujo.
             let ranks = sweepRanks()
-            let ink = Color(white: 0.10)
             for tooth in MouthArtData.teeth {
                 let state = self.state(of: tooth, ranks: ranks)
-                let outline = path(tooth.outline, closed: true)
-                context.fill(outline, with: .color(fill(for: state)))
-
-                if !tooth.occlusal.isEmpty {
-                    let patch = path(tooth.occlusal, closed: true)
-                    context.fill(patch, with: .color(state == .idle ? Color(white: 0.93) : Color.white.opacity(0.30)))
-                    context.stroke(patch, with: .color(Color(white: 0.55)),
-                                   style: StrokeStyle(lineWidth: max(0.5, scale * 1.2), lineJoin: .round))
+                guard state != .idle else { continue }
+                let shape = polygon(tooth.outline)
+                context.fill(shape, with: .color(fillColor(for: state)))
+                if state == .active {
+                    context.stroke(shape, with: .color(Palette.teal.opacity(0.85)),
+                                   style: StrokeStyle(lineWidth: max(2, scale * 7), lineJoin: .round))
                 }
-                for line in tooth.details {
-                    context.stroke(path(line, closed: false), with: .color(Color(white: 0.5)),
-                                   style: StrokeStyle(lineWidth: max(0.5, scale * 1.4), lineCap: .round))
-                }
-                context.stroke(outline, with: .color(ink),
-                               style: StrokeStyle(lineWidth: max(1.0, scale * 2.6), lineJoin: .round))
             }
+
+            // 2) Dibujo de líneas, teñido según el modo claro/oscuro.
+            var lines = context.resolve(Image("MouthLines").renderingMode(.template))
+            lines.shading = .color(colorScheme == .dark ? Color.white : Color.black)
+            context.draw(lines, in: rect)
         }
         .accessibilityHidden(true)
     }
 
     // MARK: Colores
 
-    private func fill(for state: ToothState) -> Color {
+    private func fillColor(for state: ToothState) -> Color {
         switch state {
-        case .idle: return .white
-        case .partial: return Palette.tealPartial
-        case .active: return Palette.teal
-        case .done: return Palette.tealDone
+        case .idle: return .clear
+        case .partial: return Palette.teal.opacity(0.14)
+        case .active: return Palette.teal.opacity(0.60)
+        case .done: return Palette.teal.opacity(0.28)
         }
     }
 
