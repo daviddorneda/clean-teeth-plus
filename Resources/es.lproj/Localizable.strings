@@ -1,0 +1,44 @@
+"home.start" = "Empezar a cepillar";
+"home.total" = "Tiempo total";
+
+"method.quadrants" = "Cuadrantes";
+"method.frontAndMolars" = "Dientes frontales / molares";
+
+"region.upperRight" = "Superior derecha";
+"region.upperLeft" = "Superior izquierda";
+"region.lowerLeft" = "Inferior izquierda";
+"region.lowerRight" = "Inferior derecha";
+"region.frontUpper" = "Dientes frontales, arriba";
+"region.frontLower" = "Dientes frontales, abajo";
+
+"side.outside" = "Exterior";
+"side.inside" = "Interior";
+
+"brushing.pause" = "Pausar";
+"brushing.resume" = "Reanudar";
+"brushing.close" = "Cerrar";
+"brushing.done" = "¡Listo!";
+"brushing.mute" = "Silenciar sonidos";
+"brushing.unmute" = "Activar sonidos";
+
+"settings.title" = "Ajustes";
+"settings.done" = "Hecho";
+"settings.method" = "Método";
+"settings.time" = "Tiempo";
+"settings.defaultSeconds" = "Segundos por lado";
+"settings.zones" = "Tiempo por zona";
+"settings.zones.hint" = "Segundos de cada lado (exterior e interior) de una zona. Las zonas que no cambies usan el tiempo general.";
+"settings.resetZones" = "Volver al tiempo general";
+"settings.order" = "Orden";
+"order.random" = "Aleatorio";
+"order.fixed" = "Fijo";
+"order.random.hint" = "Las zonas se iluminan en orden aleatorio, así ninguna se cepilla siempre la primera o la última.";
+"order.fixed.hint" = "Las zonas siguen siempre este orden. Usa las flechas para cambiarlo.";
+"settings.feedback" = "Avisos";
+"settings.sound" = "Sonidos";
+"settings.haptics" = "Vibración";
+"settings.keepScreenOn" = "Mantener la pantalla encendida al cepillar";
+"settings.appearance" = "Apariencia";
+"appearance.system" = "Sistema";
+"appearance.light" = "Claro";
+"appearance.dark" = "Oscuro";

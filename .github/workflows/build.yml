@@ -1,0 +1,49 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Bundle ID (debe coincidir con el App ID de tu certificado)"
+        required: false
+        default: "com.personal.cleanteeth"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.personal.cleanteeth' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar proyecto
+        run: xcodegen generate
+
+      - name: Compilar (sin firmar)
+        run: |
+          xcodebuild \
+            -project CleanTeeth.xcodeproj \
+            -scheme CleanTeeth \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empaquetar IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/CleanTeeth.app out/Payload/
+          (cd out && zip -qry CleanTeeth.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CleanTeeth-ipa
+          path: out/CleanTeeth.ipa

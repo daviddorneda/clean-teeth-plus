@@ -1,0 +1,44 @@
+"home.start" = "Start brushing";
+"home.total" = "Total time";
+
+"method.quadrants" = "Quadrants";
+"method.frontAndMolars" = "Front teeth / molars";
+
+"region.upperRight" = "Upper right";
+"region.upperLeft" = "Upper left";
+"region.lowerLeft" = "Lower left";
+"region.lowerRight" = "Lower right";
+"region.frontUpper" = "Front teeth, top";
+"region.frontLower" = "Front teeth, bottom";
+
+"side.outside" = "Outside";
+"side.inside" = "Inside";
+
+"brushing.pause" = "Pause";
+"brushing.resume" = "Resume";
+"brushing.close" = "Close";
+"brushing.done" = "Done!";
+"brushing.mute" = "Mute sounds";
+"brushing.unmute" = "Turn sounds on";
+
+"settings.title" = "Settings";
+"settings.done" = "Done";
+"settings.method" = "Method";
+"settings.time" = "Time";
+"settings.defaultSeconds" = "Seconds per side";
+"settings.zones" = "Time per zone";
+"settings.zones.hint" = "Seconds for each side (outside and inside) of a zone. Zones you don't change use the general time.";
+"settings.resetZones" = "Reset to general time";
+"settings.order" = "Order";
+"order.random" = "Random";
+"order.fixed" = "Fixed";
+"order.random.hint" = "Zones are lit in a random order, so no area is always brushed first or last.";
+"order.fixed.hint" = "Zones follow this order every time. Use the arrows to change it.";
+"settings.feedback" = "Feedback";
+"settings.sound" = "Sounds";
+"settings.haptics" = "Vibration";
+"settings.keepScreenOn" = "Keep screen on while brushing";
+"settings.appearance" = "Appearance";
+"appearance.system" = "System";
+"appearance.light" = "Light";
+"appearance.dark" = "Dark";
