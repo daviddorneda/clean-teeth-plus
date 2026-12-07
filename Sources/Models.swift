@@ -59,6 +59,7 @@ struct BrushArea: Identifiable, Equatable {
 
 struct BrushPlan: Equatable {
     let areas: [BrushArea]
+    let method: BrushMethod
 
     var totalSeconds: Int { areas.reduce(0) { $0 + $1.seconds } }
 }
@@ -131,7 +132,7 @@ struct Preferences: Codable, Equatable {
                 BrushArea(region: region, side: side, seconds: seconds(for: region))
             }
         }
-        return BrushPlan(areas: areas)
+        return BrushPlan(areas: areas, method: method)
     }
 
     var totalSeconds: Int {

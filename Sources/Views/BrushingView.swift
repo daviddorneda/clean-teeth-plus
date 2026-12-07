@@ -10,14 +10,12 @@ struct BrushingView: View {
         VStack(spacing: 20) {
             topBar
 
-            MouthView(plan: session.plan,
-                      index: session.index,
-                      finished: session.state == .finished,
-                      showFront: settings.prefs.method == .frontAndMolars)
-                .frame(maxWidth: 320)
+            MouthSceneView(plan: session.plan,
+                           index: session.index,
+                           finished: session.state == .finished)
+                .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
 
             status
-                .frame(maxHeight: .infinity)
 
             progressBar
 
@@ -74,7 +72,7 @@ struct BrushingView: View {
                     .font(.title3)
                     .foregroundStyle(.secondary)
                 Text(verbatim: "\(Int(ceil(session.remaining)))")
-                    .font(.system(size: 80, weight: .bold, design: .rounded))
+                    .font(.system(size: 64, weight: .bold, design: .rounded))
                     .monospacedDigit()
             }
         }

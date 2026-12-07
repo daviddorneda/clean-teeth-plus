@@ -42,3 +42,11 @@
 "appearance.system" = "Sistema";
 "appearance.light" = "Claro";
 "appearance.dark" = "Oscuro";
+
+"home.demo" = "Ver cómo funciona";
+"demo.title" = "Demo de cepillado";
+"demo.replay" = "Repetir";
+"demo.finished" = "Así es todo el método";
+"demo.step" = "Paso %d de %d";
+"demo.quadrants.desc" = "La boca se divide en cuatro cuadrantes. Cada uno se cepilla primero por fuera y luego por dentro, el mismo tiempo.";
+"demo.frontAndMolars.desc" = "Primero los dientes frontales, arriba y abajo, y después las muelas en cuatro cuadrantes. Cada zona se cepilla por fuera y luego por dentro.";

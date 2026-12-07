@@ -42,3 +42,11 @@
 "appearance.system" = "System";
 "appearance.light" = "Light";
 "appearance.dark" = "Dark";
+
+"home.demo" = "See how it works";
+"demo.title" = "Brushing demo";
+"demo.replay" = "Replay";
+"demo.finished" = "That's the whole method";
+"demo.step" = "Step %d of %d";
+"demo.quadrants.desc" = "The mouth is split into four quadrants. Each one is brushed outside first, then inside, for the same time.";
+"demo.frontAndMolars.desc" = "First the front teeth, top and bottom, then the molars in four quadrants. Each area is brushed outside, then inside.";

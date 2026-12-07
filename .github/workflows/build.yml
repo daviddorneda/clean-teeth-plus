@@ -26,6 +26,7 @@ jobs:
 
       - name: Compilar (sin firmar)
         run: |
+          set -o pipefail
           xcodebuild \
             -project CleanTeeth.xcodeproj \
             -scheme CleanTeeth \
@@ -35,7 +36,14 @@ jobs:
             -derivedDataPath build \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
+
+      - name: Mostrar errores de compilación
+        if: failure()
+        run: |
+          grep -E "error:" build.log | sort -u | head -30 | while IFS= read -r line; do
+            echo "::error::${line:0:900}"
+          done
 
       - name: Empaquetar IPA
         run: |

@@ -3,3 +3,4 @@ build/
 out/
 Config/Info.plist
 .DS_Store
+build.log

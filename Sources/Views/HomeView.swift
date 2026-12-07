@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject private var settings: SettingsStore
     @State private var session: BrushingSession?
     @State private var showSettings = false
+    @State private var showDemo = false
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,13 @@ struct HomeView: View {
 
                 Spacer()
 
+                Button { showDemo = true } label: {
+                    Label("home.demo", systemImage: "play.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+
                 Button(action: start) {
                     Label("home.start", systemImage: "play.fill")
                         .font(.title2.bold())
@@ -50,6 +58,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView().environmentObject(settings)
+            }
+            .sheet(isPresented: $showDemo) {
+                DemoView()
             }
             .fullScreenCover(item: $session) { current in
                 BrushingView(session: current).environmentObject(settings)
