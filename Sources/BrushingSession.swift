@@ -7,7 +7,7 @@ final class BrushingSession: ObservableObject, Identifiable {
     enum State { case ready, running, paused, finished }
 
     let id = UUID()
-    let plan: BrushPlan
+    @Published private(set) var plan: BrushPlan
 
     @Published private(set) var state: State = .ready
     @Published private(set) var index: Int = 0
@@ -40,12 +40,30 @@ final class BrushingSession: ObservableObject, Identifiable {
         return TimeInterval(done) + (TimeInterval(current) - remaining)
     }
 
+    /// Avance (0...1) dentro de la zona actual.
+    var areaProgress: Double {
+        if state == .finished { return 1 }
+        guard state != .ready, plan.areas.indices.contains(index) else { return 0 }
+        let total = Double(plan.areas[index].seconds)
+        return total > 0 ? min(1, max(0, 1 - remaining / total)) : 0
+    }
+
     var progress: Double {
         let total = Double(plan.totalSeconds)
         return total > 0 ? min(1, elapsed / total) : 0
     }
 
     // MARK: Control
+
+    /// Prepara un plan nuevo y vuelve al estado de reposo.
+    func load(plan newPlan: BrushPlan) {
+        stopTimer()
+        plan = newPlan
+        index = 0
+        areaEnd = nil
+        remaining = TimeInterval(newPlan.areas.first?.seconds ?? 0)
+        state = .ready
+    }
 
     func start() {
         guard state == .ready || state == .paused, !plan.areas.isEmpty else { return }

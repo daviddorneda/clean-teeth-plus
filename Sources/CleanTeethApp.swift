@@ -6,7 +6,7 @@ struct CleanTeethApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            BrushView()
                 .environmentObject(settings)
                 .preferredColorScheme(settings.prefs.appearance.colorScheme)
         }

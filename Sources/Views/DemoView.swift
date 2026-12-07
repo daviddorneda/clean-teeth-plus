@@ -57,9 +57,11 @@ private struct DemoPlayer: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            MouthSceneView(plan: session.plan,
-                           index: session.index,
-                           finished: session.state == .finished)
+            MouthArtView(plan: session.plan,
+                         index: session.index,
+                         areaProgress: session.areaProgress,
+                         finished: session.state == .finished,
+                         highlight: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             caption

@@ -50,3 +50,6 @@
 "demo.step" = "Paso %d de %d";
 "demo.quadrants.desc" = "La boca se divide en cuatro cuadrantes. Cada uno se cepilla primero por fuera y luego por dentro, el mismo tiempo.";
 "demo.frontAndMolars.desc" = "Primero los dientes frontales, arriba y abajo, y después las muelas en cuatro cuadrantes. Cada zona se cepilla por fuera y luego por dentro.";
+
+"brushing.stop" = "Detener";
+"brushing.restart" = "Cepillar de nuevo";

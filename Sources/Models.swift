@@ -62,6 +62,8 @@ struct BrushPlan: Equatable {
     let method: BrushMethod
 
     var totalSeconds: Int { areas.reduce(0) { $0 + $1.seconds } }
+
+    static let empty = BrushPlan(areas: [], method: .quadrants)
 }
 
 enum TimeFormat {

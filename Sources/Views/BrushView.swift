@@ -1,0 +1,203 @@
+import SwiftUI
+import UIKit
+
+/// Pantalla única: título, boca ilustrada, anillo con el contador y los botones.
+struct BrushView: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @StateObject private var session = BrushingSession(plan: .empty)
+    @State private var showSettings = false
+    @State private var showDemo = false
+
+    private var started: Bool { session.state != .ready }
+    private var finished: Bool { session.state == .finished }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            header
+
+            MouthArtView(plan: session.plan,
+                         index: session.index,
+                         areaProgress: session.areaProgress,
+                         finished: finished,
+                         highlight: started)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 6)
+
+            ring
+                .frame(width: 250, height: 250)
+
+            controls
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+        .onAppear(perform: setUp)
+        .onChange(of: settings.prefs) { _ in
+            if session.state == .ready { reload() }
+        }
+        .onChange(of: session.state) { _ in updateIdleTimer() }
+        .sheet(isPresented: $showSettings) {
+            SettingsView().environmentObject(settings)
+        }
+        .sheet(isPresented: $showDemo) {
+            DemoView()
+        }
+    }
+
+    // MARK: Cabecera
+
+    private var header: some View {
+        HStack {
+            CircleIconButton(systemName: "play.rectangle", label: "home.demo") { showDemo = true }
+            Spacer()
+            Text("Clean Teeth")
+                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.mint)
+            Spacer()
+            CircleIconButton(systemName: "gearshape", label: "settings.title") { showSettings = true }
+        }
+    }
+
+    // MARK: Anillo y contador
+
+    private var ring: some View {
+        BrushRing(plan: session.plan,
+                  index: session.index,
+                  areaProgress: session.areaProgress,
+                  overallProgress: session.progress,
+                  started: started,
+                  finished: finished) {
+            ringCenter
+        }
+    }
+
+    @ViewBuilder
+    private var ringCenter: some View {
+        switch session.state {
+        case .ready:
+            VStack(spacing: 2) {
+                Text(verbatim: TimeFormat.clock(session.plan.totalSeconds))
+                    .font(.system(size: 44, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                Text("home.total")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        case .running, .paused:
+            VStack(spacing: 2) {
+                Text(verbatim: "\(Int(ceil(session.remaining)))")
+                    .font(.system(size: 64, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                if let area = session.currentArea {
+                    (Text(LocalizedStringKey(area.region.titleKey)) + Text(verbatim: " · ")
+                        + Text(LocalizedStringKey(area.side.titleKey)))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+        case .finished:
+            VStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 48))
+                    .foregroundStyle(Palette.mint)
+                Text("brushing.done")
+                    .font(.title3.bold())
+            }
+        }
+    }
+
+    // MARK: Botones
+
+    private var controls: some View {
+        HStack(spacing: 18) {
+            CircleIconButton(systemName: "xmark", label: "brushing.stop") { reload() }
+                .opacity(started ? 1 : 0)
+                .disabled(!started)
+
+            Button(action: primaryTapped) {
+                Image(systemName: primaryIcon)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 190, height: 54)
+                    .background(Capsule().fill(Color.accentColor))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(LocalizedStringKey(primaryLabel)))
+
+            CircleIconButton(systemName: settings.prefs.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                             label: settings.prefs.soundEnabled ? "brushing.mute" : "brushing.unmute") {
+                settings.prefs.soundEnabled.toggle()
+            }
+        }
+    }
+
+    private var primaryIcon: String {
+        switch session.state {
+        case .ready, .paused: return "play.fill"
+        case .running: return "pause.fill"
+        case .finished: return "arrow.counterclockwise"
+        }
+    }
+
+    private var primaryLabel: String {
+        switch session.state {
+        case .ready: return "home.start"
+        case .paused: return "brushing.resume"
+        case .running: return "brushing.pause"
+        case .finished: return "brushing.restart"
+        }
+    }
+
+    // MARK: Acciones
+
+    private func primaryTapped() {
+        switch session.state {
+        case .ready: session.start()
+        case .running: session.pause()
+        case .paused: session.resume()
+        case .finished: reload()
+        }
+    }
+
+    private func reload() {
+        session.load(plan: settings.prefs.makePlan())
+    }
+
+    private func setUp() {
+        session.onNextArea = { [settings] in
+            Feedback.shared.areaChanged(sound: settings.prefs.soundEnabled,
+                                        haptics: settings.prefs.hapticsEnabled)
+        }
+        session.onFinish = { [settings] in
+            Feedback.shared.finished(sound: settings.prefs.soundEnabled,
+                                     haptics: settings.prefs.hapticsEnabled)
+        }
+        reload()
+    }
+
+    private func updateIdleTimer() {
+        UIApplication.shared.isIdleTimerDisabled = settings.prefs.keepScreenOn && session.state == .running
+    }
+}
+
+/// Botón redondo pequeño (engranaje, demo, sonido…).
+struct CircleIconButton: View {
+    let systemName: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(.secondarySystemBackground)))
+                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+    }
+}
