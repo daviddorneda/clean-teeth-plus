@@ -67,4 +67,14 @@
 "display.split" = "Bands on teeth";
 "settings.healthTitle" = "Health";
 "settings.health" = "Save to Health";
-"settings.health.hint" = "Logs each completed brushing in the Health app (time and duration). Stopped sessions and the demo are not saved. The app never reads anything from Health.";
+"settings.health.hint" = "Logs each completed brushing in Health (time, duration and the per-zone detail as internal data). Stopped sessions and the demo are not saved. The app only reads toothbrushing events from Health, for statistics.";
+"stats.title" = "Statistics";
+"stats.today" = "Brushings today";
+"stats.streak" = "Current streak (days)";
+"stats.best" = "Best streak (days)";
+"stats.last7" = "Brushings in 7 days";
+"stats.days30" = "Days brushed (30 days)";
+"stats.avgDuration" = "Average duration (30 days)";
+"stats.last14" = "Last 14 days";
+"stats.empty" = "No brushings in Health yet. Complete one with 'Save to Health' on and grant access.";
+"stats.unavailable" = "Health is not available on this device or in this install.";

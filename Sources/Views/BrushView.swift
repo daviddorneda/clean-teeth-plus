@@ -7,6 +7,7 @@ struct BrushView: View {
     @StateObject private var session = BrushingSession(plan: .empty)
     @State private var showSettings = false
     @State private var showDemo = false
+    @State private var showStats = false
 
     private var started: Bool { session.state != .ready }
     private var finished: Bool { session.state == .finished }
@@ -39,6 +40,9 @@ struct BrushView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(settings)
         }
+        .sheet(isPresented: $showStats) {
+            StatsView()
+        }
         .sheet(isPresented: $showDemo) {
             DemoView().environmentObject(settings)
         }
@@ -54,7 +58,10 @@ struct BrushView: View {
                 .font(.system(size: 26, weight: .semibold, design: .rounded))
                 .foregroundStyle(Palette.mint)
             Spacer()
-            CircleIconButton(systemName: "gearshape", label: "settings.title") { showSettings = true }
+            HStack(spacing: 8) {
+                CircleIconButton(systemName: "chart.bar", label: "stats.title") { showStats = true }
+                CircleIconButton(systemName: "gearshape", label: "settings.title") { showSettings = true }
+            }
         }
     }
 
@@ -175,9 +182,8 @@ struct BrushView: View {
                                      haptics: settings.prefs.hapticsEnabled)
             // Solo las sesiones completas de esta pantalla (la demo no pasa por aquí).
             if settings.prefs.saveToHealth {
-                let seconds = session.plan.totalSeconds
-                let method = session.plan.method
-                Task { await HealthLogger.shared.saveCompleted(seconds: seconds, method: method) }
+                let plan = session.plan
+                Task { await HealthLogger.shared.saveCompleted(plan: plan) }
             }
         }
         reload()

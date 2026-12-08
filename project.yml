@@ -24,7 +24,7 @@ targets:
     info:
       path: Config/Info.plist
       properties:
-        NSHealthShareUsageDescription: Clean Teeth no lee datos de Salud.
+        NSHealthShareUsageDescription: Clean Teeth lee solo tus cepillados de dientes para mostrar tus estadísticas.
         NSHealthUpdateUsageDescription: Clean Teeth guarda en Salud cada cepillado completo (hora y duración).
         CFBundleDisplayName: Clean Teeth
         CFBundleDevelopmentRegion: en

@@ -67,4 +67,14 @@
 "display.split" = "Bandas en los dientes";
 "settings.healthTitle" = "Salud";
 "settings.health" = "Guardar en Salud";
-"settings.health.hint" = "Registra en la app Salud cada cepillado completo (hora y duración). Los cepillados parados a medias y la demo no se guardan. La app no lee nada de Salud.";
+"settings.health.hint" = "Registra en Salud cada cepillado completo (hora, duración y el detalle por zonas en datos internos). Los parados a medias y la demo no se guardan. La app solo lee de Salud los cepillados de dientes, para las estadísticas.";
+"stats.title" = "Estadísticas";
+"stats.today" = "Cepillados hoy";
+"stats.streak" = "Racha actual (días)";
+"stats.best" = "Mejor racha (días)";
+"stats.last7" = "Cepillados en 7 días";
+"stats.days30" = "Días con cepillado (30 días)";
+"stats.avgDuration" = "Duración media (30 días)";
+"stats.last14" = "Últimos 14 días";
+"stats.empty" = "Aún no hay cepillados en Salud. Completa uno con 'Guardar en Salud' activado y concede el permiso.";
+"stats.unavailable" = "Salud no está disponible en este dispositivo o en esta instalación.";
