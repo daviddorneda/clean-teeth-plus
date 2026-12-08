@@ -78,3 +78,11 @@
 "stats.last14" = "Últimos 14 días";
 "stats.empty" = "Aún no hay cepillados en Salud. Completa uno con 'Guardar en Salud' activado y concede el permiso.";
 "stats.unavailable" = "Salud no está disponible en este dispositivo o en esta instalación.";
+"settings.remindersTitle" = "Recordatorios";
+"settings.reminders" = "Recordarme cepillarme";
+"reminder.morning" = "Mañana";
+"reminder.evening" = "Noche";
+"reminder.time" = "Hora";
+"reminder.title" = "Hora de cepillarte los dientes";
+"reminder.body" = "Abre Clean Teeth y empieza tu cepillado.";
+"settings.reminders.hint" = "Notificaciones locales a las horas elegidas. Si ya te has cepillado poco antes (según tu último cepillado en Salud o en la app), ese aviso se omite.";

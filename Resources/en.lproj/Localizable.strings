@@ -78,3 +78,11 @@
 "stats.last14" = "Last 14 days";
 "stats.empty" = "No brushings in Health yet. Complete one with 'Save to Health' on and grant access.";
 "stats.unavailable" = "Health is not available on this device or in this install.";
+"settings.remindersTitle" = "Reminders";
+"settings.reminders" = "Remind me to brush";
+"reminder.morning" = "Morning";
+"reminder.evening" = "Evening";
+"reminder.time" = "Time";
+"reminder.title" = "Time to brush your teeth";
+"reminder.body" = "Open Clean Teeth and start brushing.";
+"settings.reminders.hint" = "Local notifications at the chosen times. If you brushed shortly before (per your latest brushing in Health or the app), that reminder is skipped.";

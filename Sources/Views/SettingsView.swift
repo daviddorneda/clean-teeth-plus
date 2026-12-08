@@ -13,6 +13,7 @@ struct SettingsView: View {
                 orderSection
                 surfaceOrderSection
                 displaySection
+                remindersSection
                 feedbackSection
                 if HealthLogger.shared.isAvailable { healthSection }
                 appearanceSection
@@ -160,6 +161,41 @@ struct SettingsView: View {
         } footer: {
             Text("settings.display.hint")
         }
+    }
+
+    private var remindersSection: some View {
+        Section {
+            Toggle("settings.reminders", isOn: $settings.prefs.reminders.enabled)
+            if settings.prefs.reminders.enabled {
+                Toggle("reminder.morning", isOn: $settings.prefs.reminders.morningOn)
+                if settings.prefs.reminders.morningOn {
+                    DatePicker("reminder.time", selection: timeBinding(\.morningMinutes),
+                               displayedComponents: .hourAndMinute)
+                }
+                Toggle("reminder.evening", isOn: $settings.prefs.reminders.eveningOn)
+                if settings.prefs.reminders.eveningOn {
+                    DatePicker("reminder.time", selection: timeBinding(\.eveningMinutes),
+                               displayedComponents: .hourAndMinute)
+                }
+            }
+        } header: {
+            Text("settings.remindersTitle")
+        } footer: {
+            Text("settings.reminders.hint")
+        }
+    }
+
+    private func timeBinding(_ keyPath: WritableKeyPath<ReminderConfig, Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                let m = settings.prefs.reminders[keyPath: keyPath]
+                return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                settings.prefs.reminders[keyPath: keyPath] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            }
+        )
     }
 
     private var feedbackSection: some View {

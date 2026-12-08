@@ -112,6 +112,7 @@ struct Preferences: Codable, Equatable {
     var hapticsEnabled: Bool = true
     var keepScreenOn: Bool = true
     var saveToHealth: Bool = true
+    var reminders = ReminderConfig()
     var appearance: Appearance = .system
 
     init() {}
@@ -132,6 +133,7 @@ struct Preferences: Codable, Equatable {
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? d.hapticsEnabled
         keepScreenOn = try c.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? d.keepScreenOn
         saveToHealth = try c.decodeIfPresent(Bool.self, forKey: .saveToHealth) ?? d.saveToHealth
+        reminders = try c.decodeIfPresent(ReminderConfig.self, forKey: .reminders) ?? d.reminders
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
     }
 

@@ -8,6 +8,7 @@ struct BrushView: View {
     @State private var showSettings = false
     @State private var showDemo = false
     @State private var showStats = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var started: Bool { session.state != .ready }
     private var finished: Bool { session.state == .finished }
@@ -37,6 +38,10 @@ struct BrushView: View {
             if session.state == .ready { reload() }
         }
         .onChange(of: session.state) { _ in updateIdleTimer() }
+        .onChange(of: settings.prefs.reminders) { _ in syncReminders() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { syncReminders() }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(settings)
         }
@@ -185,8 +190,25 @@ struct BrushView: View {
                 let plan = session.plan
                 Task { await HealthLogger.shared.saveCompleted(plan: plan) }
             }
+            Reminders.noteBrushed()
+            Task { await Reminders.reschedule(settings.prefs.reminders) }
         }
         reload()
+        syncReminders()
+    }
+
+    /// Reprograma los avisos; si tienes Salud activo, usa tu último cepillado real para omitir el aviso ya cubierto.
+    private func syncReminders() {
+        guard settings.prefs.reminders.enabled else {
+            Task { await Reminders.reschedule(settings.prefs.reminders) }
+            return
+        }
+        Task {
+            if settings.prefs.saveToHealth, let latest = await HealthLogger.shared.fetchRecords(days: 1).first {
+                Reminders.noteBrushed(latest.end)
+            }
+            await Reminders.reschedule(settings.prefs.reminders)
+        }
     }
 
     private func updateIdleTimer() {
