@@ -14,6 +14,7 @@ struct SettingsView: View {
                 surfaceOrderSection
                 displaySection
                 feedbackSection
+                if HealthLogger.shared.isAvailable { healthSection }
                 appearanceSection
             }
             .navigationTitle(Text("settings.title"))
@@ -162,10 +163,22 @@ struct SettingsView: View {
     }
 
     private var feedbackSection: some View {
-        Section("settings.feedback") {
+        Section {
             Toggle("settings.sound", isOn: $settings.prefs.soundEnabled)
             Toggle("settings.haptics", isOn: $settings.prefs.hapticsEnabled)
             Toggle("settings.keepScreenOn", isOn: $settings.prefs.keepScreenOn)
+        } header: {
+            Text("settings.feedback")
+        }
+    }
+
+    private var healthSection: some View {
+        Section {
+            Toggle("settings.health", isOn: $settings.prefs.saveToHealth)
+        } header: {
+            Text("settings.healthTitle")
+        } footer: {
+            Text("settings.health.hint")
         }
     }
 

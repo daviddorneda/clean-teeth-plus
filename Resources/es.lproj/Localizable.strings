@@ -65,3 +65,6 @@
 "display.diagram" = "Mini diagrama de diente";
 "display.text" = "Solo texto";
 "display.split" = "Bandas en los dientes";
+"settings.healthTitle" = "Salud";
+"settings.health" = "Guardar en Salud";
+"settings.health.hint" = "Registra en la app Salud cada cepillado completo (hora y duración). Los cepillados parados a medias y la demo no se guardan. La app no lee nada de Salud.";

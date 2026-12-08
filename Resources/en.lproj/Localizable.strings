@@ -65,3 +65,6 @@
 "display.diagram" = "Mini tooth diagram";
 "display.text" = "Text only";
 "display.split" = "Bands on teeth";
+"settings.healthTitle" = "Health";
+"settings.health" = "Save to Health";
+"settings.health.hint" = "Logs each completed brushing in the Health app (time and duration). Stopped sessions and the demo are not saved. The app never reads anything from Health.";

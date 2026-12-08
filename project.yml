@@ -16,9 +16,16 @@ targets:
     sources:
       - path: Sources
       - path: Resources
+    entitlements:
+      path: Config/CleanTeeth.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     info:
       path: Config/Info.plist
       properties:
+        NSHealthShareUsageDescription: Clean Teeth no lee datos de Salud.
+        NSHealthUpdateUsageDescription: Clean Teeth guarda en Salud cada cepillado completo (hora y duración).
         CFBundleDisplayName: Clean Teeth
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, es]

@@ -170,9 +170,15 @@ struct BrushView: View {
             Feedback.shared.areaChanged(sound: settings.prefs.soundEnabled,
                                         haptics: settings.prefs.hapticsEnabled)
         }
-        session.onFinish = { [settings] in
+        session.onFinish = { [settings, session] in
             Feedback.shared.finished(sound: settings.prefs.soundEnabled,
                                      haptics: settings.prefs.hapticsEnabled)
+            // Solo las sesiones completas de esta pantalla (la demo no pasa por aquí).
+            if settings.prefs.saveToHealth {
+                let seconds = session.plan.totalSeconds
+                let method = session.plan.method
+                Task { await HealthLogger.shared.saveCompleted(seconds: seconds, method: method) }
+            }
         }
         reload()
     }

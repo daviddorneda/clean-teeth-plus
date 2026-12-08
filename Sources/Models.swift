@@ -111,6 +111,7 @@ struct Preferences: Codable, Equatable {
     var soundEnabled: Bool = true
     var hapticsEnabled: Bool = true
     var keepScreenOn: Bool = true
+    var saveToHealth: Bool = true
     var appearance: Appearance = .system
 
     init() {}
@@ -130,6 +131,7 @@ struct Preferences: Codable, Equatable {
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? d.soundEnabled
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? d.hapticsEnabled
         keepScreenOn = try c.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? d.keepScreenOn
+        saveToHealth = try c.decodeIfPresent(Bool.self, forKey: .saveToHealth) ?? d.saveToHealth
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
     }
 
