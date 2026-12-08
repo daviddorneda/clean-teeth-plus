@@ -1,9 +1,9 @@
 import AVFoundation
 import UIKit
 
-/// Sonido y vibración. La sesión de audio es `.ambient` con `mixWithOthers`:
-/// no corta tu música/podcast y respeta el interruptor de silencio
-/// (la vibración sigue funcionando aunque el iPhone esté en silencio).
+/// Sonido y vibración. La sesión de audio es `.playback` con `mixWithOthers`:
+/// suena aunque el iPhone esté en silencio (manda el botón del altavoz de la app)
+/// y no corta tu música/podcast.
 @MainActor
 final class Feedback {
     static let shared = Feedback()
@@ -12,9 +12,15 @@ final class Feedback {
     private var donePlayer: AVAudioPlayer?
 
     private init() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        Self.activateSession()
         nextPlayer = Self.makePlayer("next")
         donePlayer = Self.makePlayer("done")
+    }
+
+    private static func activateSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(true)
     }
 
     private static func makePlayer(_ name: String) -> AVAudioPlayer? {
@@ -35,6 +41,9 @@ final class Feedback {
     }
 
     private func play(_ player: AVAudioPlayer?) {
+        // Se reactiva por si una llamada u otra app interrumpió la sesión.
+        Self.activateSession()
+        player?.volume = 1
         player?.currentTime = 0
         player?.play()
     }
