@@ -1,0 +1,6 @@
+"widget.title" = "Brushing streak";
+"widget.desc" = "Your day streak and whether you have brushed today.";
+"widget.streakDays" = "days in a row";
+"widget.done" = "Today: done";
+"widget.pending" = "Today: pending";
+"activity.paused" = "Paused";

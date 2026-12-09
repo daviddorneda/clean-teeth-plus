@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Pantalla única: título, boca ilustrada, anillo con el contador y los botones.
 struct BrushView: View {
@@ -9,6 +10,7 @@ struct BrushView: View {
     @State private var showDemo = false
     @State private var showStats = false
     @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var launch = LaunchRequest.shared
 
     private var started: Bool { session.state != .ready }
     private var finished: Bool { session.state == .finished }
@@ -37,7 +39,14 @@ struct BrushView: View {
         .onChange(of: settings.prefs) { _ in
             if session.state == .ready { reload() }
         }
-        .onChange(of: session.state) { _ in updateIdleTimer() }
+        .onChange(of: session.state) { _ in
+            updateIdleTimer()
+            LiveActivityController.shared.sync(session)
+        }
+        .onChange(of: session.index) { _ in LiveActivityController.shared.sync(session) }
+        .onChange(of: launch.startRequested) { requested in
+            if requested { consumeStartRequest() }
+        }
         .onChange(of: settings.prefs.reminders) { _ in syncReminders() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { syncReminders() }
@@ -191,21 +200,31 @@ struct BrushView: View {
                 Task { await HealthLogger.shared.saveCompleted(plan: plan) }
             }
             Reminders.noteBrushed()
+            SharedStore.add()
+            WidgetCenter.shared.reloadAllTimelines()
             Task { await Reminders.reschedule(settings.prefs.reminders) }
         }
         reload()
         syncReminders()
+        consumeStartRequest()
+    }
+
+    /// Empieza el cepillado cuando llega desde Siri o Atajos.
+    private func consumeStartRequest() {
+        guard launch.startRequested else { return }
+        launch.startRequested = false
+        if session.state == .finished { reload() }
+        if session.state == .ready { session.start() }
     }
 
     /// Reprograma los avisos; si tienes Salud activo, usa tu último cepillado real para omitir el aviso ya cubierto.
     private func syncReminders() {
-        guard settings.prefs.reminders.enabled else {
-            Task { await Reminders.reschedule(settings.prefs.reminders) }
-            return
-        }
         Task {
-            if settings.prefs.saveToHealth, let latest = await HealthLogger.shared.fetchRecords(days: 1).first {
-                Reminders.noteBrushed(latest.end)
+            if settings.prefs.saveToHealth {
+                let records = await HealthLogger.shared.fetchRecords(days: 120)
+                if let latest = records.first { Reminders.noteBrushed(latest.end) }
+                SharedStore.merge(records.map(\.end))
+                WidgetCenter.shared.reloadAllTimelines()
             }
             await Reminders.reschedule(settings.prefs.reminders)
         }

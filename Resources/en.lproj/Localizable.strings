@@ -86,3 +86,5 @@
 "reminder.title" = "Time to brush your teeth";
 "reminder.body" = "Open Clean Teeth and start brushing.";
 "settings.reminders.hint" = "Local notifications at the chosen times. If you brushed shortly before (per your latest brushing in Health or the app), that reminder is skipped.";
+"intent.start.title" = "Start brushing";
+"intent.start.description" = "Opens Clean Teeth and starts brushing.";

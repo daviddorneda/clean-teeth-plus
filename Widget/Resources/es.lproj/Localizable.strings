@@ -1,0 +1,6 @@
+"widget.title" = "Racha de cepillado";
+"widget.desc" = "Tu racha de días y si ya te has cepillado hoy.";
+"widget.streakDays" = "días seguidos";
+"widget.done" = "Hoy: hecho";
+"widget.pending" = "Hoy: pendiente";
+"activity.paused" = "En pausa";

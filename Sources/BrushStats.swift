@@ -1,11 +1,5 @@
 import Foundation
 
-struct DayCount: Identifiable {
-    let date: Date
-    let count: Int
-    var id: Date { date }
-}
-
 /// Estadísticas calculadas a partir de los cepillados leídos de Salud.
 struct BrushStats {
     let today: Int

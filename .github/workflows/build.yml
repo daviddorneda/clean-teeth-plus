@@ -34,7 +34,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            APP_BUNDLE_ID="$BUNDLE_ID" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log
 
@@ -49,6 +49,7 @@ jobs:
         run: |
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/CleanTeeth.app out/Payload/
+          ls out/Payload/CleanTeeth.app/PlugIns
           (cd out && zip -qry CleanTeeth.ipa Payload)
 
       - uses: actions/upload-artifact@v4
