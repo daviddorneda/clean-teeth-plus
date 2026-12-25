@@ -90,3 +90,9 @@
 "intent.start.description" = "Abre Clean Teeth y empieza el cepillado.";
 "settings.autoPiP" = "Imagen en imagen automática";
 "pip.title" = "Imagen en imagen";
+"pip.kicker" = "ZONA %d DE %d";
+"pip.next" = "Siguiente";
+"pip.left" = "Quedan %@";
+"pip.paused" = "En pausa";
+"pip.ready" = "Listo para cepillarte";
+"pip.duration" = "Duración %@";

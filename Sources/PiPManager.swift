@@ -4,12 +4,28 @@ import SwiftUI
 import UIKit
 
 /// Lo que se dibuja en la ventana de imagen en imagen.
+struct PiPSurface {
+    var name: String
+    var active: Bool
+    var done: Bool
+}
+
 struct PiPSnapshot {
-    var bigText: String
-    var label: String
-    var progress: Double
-    var paused: Bool
-    var debug: String = ""
+    var bigText = ""
+    var kicker = ""
+    var title = ""
+    var side = ""
+    var surfaces: [PiPSurface] = []
+    var nextTitle = ""
+    var next = ""
+    var footer = ""
+    var pausedText = ""
+    var segments = 1
+    var segmentIndex = -1
+    var progress = 0.0
+    var paused = false
+    var finished = false
+    var dark = true
 }
 
 /// Imagen en imagen: dibuja el temporizador como vídeo (un fotograma cada medio segundo)
@@ -21,7 +37,6 @@ final class PiPManager: NSObject, ObservableObject,
     let layer = AVSampleBufferDisplayLayer()
     private var controller: AVPictureInPictureController?
     private var playbackPaused = false
-    private var frameCount = 0
 
     /// Lo llama la ventana flotante al pulsar play/pausa.
     var onSetPlaying: ((Bool) -> Void)?
@@ -82,10 +97,7 @@ final class PiPManager: NSObject, ObservableObject,
             playbackPaused = snapshot.paused
             controller?.invalidatePlaybackState()
         }
-        frameCount += 1
-        var shown = snapshot
-        shown.debug = "f\(frameCount) \(layer.status.rawValue) pip:\(controller?.isPictureInPictureActive == true ? 1 : 0)"
-        guard let buffer = Self.pixelBuffer(for: shown) else { return }
+        guard let buffer = Self.pixelBuffer(for: snapshot) else { return }
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
                                                      imageBuffer: buffer,
@@ -146,51 +158,158 @@ final class PiPManager: NSObject, ObservableObject,
         return buffer
     }
 
+    // MARK: Dibujo
+
+    private static let teal = UIColor(red: 0.33, green: 0.77, blue: 0.82, alpha: 1)
+    private static let mint = UIColor(red: 0.36, green: 0.75, blue: 0.52, alpha: 1)
+
+    /// Dibuja un texto reduciendo la letra hasta que cabe en `maxWidth`. Devuelve su alto.
+    @discardableResult
+    private static func text(_ string: String, size: CGFloat, weight: UIFont.Weight, color: UIColor,
+                             at origin: CGPoint, maxWidth: CGFloat, rounded: Bool = false,
+                             minSize: CGFloat = 13, centered: Bool = false) -> CGFloat {
+        var fontSize = size
+        var attrs: [NSAttributedString.Key: Any] = [:]
+        var measured = CGSize.zero
+        while true {
+            var font = UIFont.systemFont(ofSize: fontSize, weight: weight)
+            if rounded { font = font.rounded }
+            attrs = [.font: font, .foregroundColor: color]
+            measured = NSAttributedString(string: string, attributes: attrs).size()
+            if measured.width <= maxWidth || fontSize <= minSize { break }
+            fontSize -= 1
+        }
+        let x = centered ? origin.x - min(measured.width, maxWidth) / 2 : origin.x
+        NSAttributedString(string: string, attributes: attrs)
+            .draw(in: CGRect(x: x, y: origin.y, width: maxWidth, height: measured.height))
+        return measured.height
+    }
+
+    private static func wedge(center: CGPoint, inner: CGFloat, outer: CGFloat,
+                              start: CGFloat, end: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath(arcCenter: center, radius: outer, startAngle: start, endAngle: end, clockwise: true)
+        path.addArc(withCenter: center, radius: inner, startAngle: end, endAngle: start, clockwise: false)
+        path.close()
+        return path
+    }
+
     private static func draw(_ s: PiPSnapshot, in ctx: CGContext) {
-        UIColor(white: 0.07, alpha: 1).setFill()
+        let dark = s.dark
+        let background = dark ? UIColor(white: 0.07, alpha: 1) : UIColor(white: 0.97, alpha: 1)
+        let primary = dark ? UIColor.white : UIColor.black
+        let secondary = primary.withAlphaComponent(0.55)
+        let faint = primary.withAlphaComponent(0.10)
+
+        background.setFill()
         ctx.fill(CGRect(origin: .zero, size: size))
 
-        let center = CGPoint(x: size.width / 2, y: size.height / 2 - 6)
-        let radius: CGFloat = 138
-        let track = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
-        track.lineWidth = 18
-        UIColor(white: 1, alpha: 0.14).setStroke()
+        // Anillo segmentado con el progreso total por fuera, como en la app.
+        let center = CGPoint(x: 172, y: size.height / 2)
+        let start = -CGFloat.pi / 2
+        let n = max(1, s.segments)
+        let gap: CGFloat = (n > 12 ? 2.5 : 4) * .pi / 180
+        let span = (.pi * 2) / CGFloat(n)
+        for i in 0..<n {
+            let a0 = start + span * CGFloat(i) + gap / 2
+            let a1 = start + span * CGFloat(i + 1) - gap / 2
+            let path = wedge(center: center, inner: 92, outer: 126, start: a0, end: a1)
+            let alpha: CGFloat
+            if s.finished || i < s.segmentIndex { alpha = 0.40 }
+            else if i == s.segmentIndex { alpha = 0.95 }
+            else { alpha = 0.14 }
+            teal.withAlphaComponent(s.paused && i == s.segmentIndex ? 0.55 : alpha).setFill()
+            path.fill()
+        }
+        let track = UIBezierPath(arcCenter: center, radius: 141, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        track.lineWidth = 10
+        faint.setStroke()
         track.stroke()
-
         if s.progress > 0 {
-            let arc = UIBezierPath(arcCenter: center, radius: radius,
-                                   startAngle: -.pi / 2,
-                                   endAngle: -.pi / 2 + .pi * 2 * CGFloat(min(1, s.progress)),
-                                   clockwise: true)
-            arc.lineWidth = 18
+            let arc = UIBezierPath(arcCenter: center, radius: 141, startAngle: start,
+                                   endAngle: start + .pi * 2 * CGFloat(min(1, s.progress)), clockwise: true)
+            arc.lineWidth = 10
             arc.lineCapStyle = .round
-            UIColor(red: 0.33, green: 0.77, blue: 0.82, alpha: s.paused ? 0.5 : 1).setStroke()
+            mint.setStroke()
             arc.stroke()
         }
 
-        let bigAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 112, weight: .bold).rounded,
-            .foregroundColor: UIColor.white.withAlphaComponent(s.paused ? 0.6 : 1)
-        ]
-        let big = NSAttributedString(string: s.bigText, attributes: bigAttrs)
-        let bigSize = big.size()
-        big.draw(at: CGPoint(x: center.x - bigSize.width / 2, y: center.y - bigSize.height / 2 - 14))
+        // Segundos en el centro.
+        let numberColor = primary.withAlphaComponent(s.paused ? 0.55 : 1)
+        let numberHeight = text(s.bigText, size: 78, weight: .bold, color: numberColor,
+                                at: CGPoint(x: center.x, y: center.y - 52), maxWidth: 150, rounded: true,
+                                minSize: 40, centered: true)
+        if s.paused, !s.pausedText.isEmpty {
+            text(s.pausedText, size: 17, weight: .semibold, color: UIColor.systemOrange,
+                 at: CGPoint(x: center.x, y: center.y - 52 + numberHeight - 4), maxWidth: 130, centered: true)
+        }
 
-        let labelAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 26, weight: .semibold),
-            .foregroundColor: UIColor(white: 1, alpha: 0.75)
-        ]
-        let debugAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.monospacedSystemFont(ofSize: 16, weight: .regular),
-            .foregroundColor: UIColor(white: 1, alpha: 0.4)
-        ]
-        NSAttributedString(string: s.debug, attributes: debugAttrs).draw(at: CGPoint(x: 12, y: size.height - 28))
+        // Columna de información.
+        let x: CGFloat = 340
+        let width: CGFloat = size.width - x - 28
+        var y: CGFloat = 38
+        if !s.kicker.isEmpty {
+            y += text(s.kicker, size: 15, weight: .bold, color: mint, at: CGPoint(x: x, y: y), maxWidth: width) + 6
+        }
+        y += text(s.title, size: 38, weight: .bold, color: primary, at: CGPoint(x: x, y: y),
+                  maxWidth: width, rounded: true, minSize: 22) + 14
 
-        let label = NSAttributedString(string: s.label, attributes: labelAttrs)
-        let labelSize = label.size()
-        let maxWidth: CGFloat = 230
-        let drawWidth = min(labelSize.width, maxWidth)
-        label.draw(in: CGRect(x: center.x - drawWidth / 2, y: center.y + 56, width: drawWidth, height: labelSize.height))
+        if !s.side.isEmpty {
+            let font = UIFont.systemFont(ofSize: 26, weight: .semibold)
+            let sideWidth = NSAttributedString(string: s.side, attributes: [.font: font]).size().width
+            let pill = CGRect(x: x, y: y, width: min(width, sideWidth + 32), height: 44)
+            teal.setFill()
+            UIBezierPath(roundedRect: pill, cornerRadius: 22).fill()
+            text(s.side, size: 26, weight: .semibold, color: .white,
+                 at: CGPoint(x: pill.minX + 16, y: pill.minY + 6), maxWidth: pill.width - 32)
+            y += 44 + 14
+        }
+
+        if s.surfaces.count > 1 {
+            var chipX = x
+            for surface in s.surfaces {
+                let font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+                let w = NSAttributedString(string: surface.name, attributes: [.font: font]).size().width + 20
+                if chipX + w > x + width { break }
+                let rect = CGRect(x: chipX, y: y, width: w, height: 28)
+                let chip = UIBezierPath(roundedRect: rect, cornerRadius: 14)
+                if surface.active {
+                    teal.withAlphaComponent(0.22).setFill()
+                    chip.fill()
+                    teal.setStroke()
+                } else {
+                    (surface.done ? mint : faint).withAlphaComponent(surface.done ? 0.9 : 1).setStroke()
+                }
+                chip.lineWidth = 1.5
+                chip.stroke()
+                let color: UIColor = surface.active ? teal : (surface.done ? mint : secondary)
+                text(surface.name, size: 15, weight: .semibold, color: color,
+                     at: CGPoint(x: rect.minX + 10, y: rect.minY + 4), maxWidth: w - 20)
+                chipX += w + 8
+            }
+            y += 28 + 16
+        }
+
+        if !s.next.isEmpty {
+            y += text(s.nextTitle, size: 14, weight: .semibold, color: secondary, at: CGPoint(x: x, y: y), maxWidth: width) + 2
+            text(s.next, size: 20, weight: .semibold, color: primary.withAlphaComponent(0.85),
+                 at: CGPoint(x: x, y: y), maxWidth: width)
+        }
+
+        // Pie: tiempo total que falta y barra de progreso.
+        let barY = size.height - 34
+        if !s.footer.isEmpty {
+            text(s.footer, size: 18, weight: .semibold, color: secondary,
+                 at: CGPoint(x: x, y: barY - 30), maxWidth: width)
+        }
+        let barRect = CGRect(x: x, y: barY, width: width, height: 8)
+        faint.setFill()
+        UIBezierPath(roundedRect: barRect, cornerRadius: 4).fill()
+        if s.progress > 0 {
+            mint.setFill()
+            UIBezierPath(roundedRect: CGRect(x: barRect.minX, y: barRect.minY,
+                                             width: barRect.width * CGFloat(min(1, s.progress)), height: 8),
+                         cornerRadius: 4).fill()
+        }
     }
 
     // MARK: AVPictureInPictureSampleBufferPlaybackDelegate

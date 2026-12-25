@@ -90,3 +90,9 @@
 "intent.start.description" = "Opens Clean Teeth and starts brushing.";
 "settings.autoPiP" = "Automatic picture in picture";
 "pip.title" = "Picture in picture";
+"pip.kicker" = "ZONE %d OF %d";
+"pip.next" = "Next";
+"pip.left" = "%@ left";
+"pip.paused" = "Paused";
+"pip.ready" = "Ready to brush";
+"pip.duration" = "Duration %@";

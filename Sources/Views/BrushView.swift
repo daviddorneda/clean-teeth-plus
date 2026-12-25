@@ -14,6 +14,7 @@ struct BrushView: View {
     // Un solo temporizador: si se creara en `body`, cada redibujado lo reiniciaría y nunca llegaría a disparar.
     @State private var pipTicker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var launch = LaunchRequest.shared
 
     private var started: Bool { session.state != .ready }
@@ -188,23 +189,54 @@ struct BrushView: View {
     // MARK: Imagen en imagen
 
     private func pipSnapshot() -> PiPSnapshot {
+        var snap = PiPSnapshot()
+        snap.dark = colorScheme == .dark
+        let areas = session.plan.areas
+        snap.segments = max(1, areas.count)
+        let total = Double(max(1, session.plan.totalSeconds))
+
+        func name(_ area: BrushArea) -> String { NSLocalizedString(area.region.titleKey, comment: "") }
+        func side(_ area: BrushArea) -> String { NSLocalizedString(area.side.titleKey, comment: "") }
+
         switch session.state {
         case .ready:
-            return PiPSnapshot(bigText: TimeFormat.clock(session.plan.totalSeconds),
-                               label: "Clean Teeth", progress: 0, paused: false)
+            snap.bigText = TimeFormat.clock(session.plan.totalSeconds)
+            snap.title = NSLocalizedString("pip.ready", comment: "")
+            snap.footer = String(format: NSLocalizedString("pip.duration", comment: ""),
+                                 TimeFormat.clock(session.plan.totalSeconds))
         case .running, .paused:
-            var label = ""
+            snap.bigText = "\(Int(ceil(session.remaining)))"
+            snap.paused = session.state == .paused
+            snap.pausedText = NSLocalizedString("pip.paused", comment: "")
+            snap.segmentIndex = session.index
+            snap.progress = min(1, session.elapsed / total)
             if let area = session.currentArea {
-                label = NSLocalizedString(area.region.titleKey, comment: "") + " · "
-                    + NSLocalizedString(area.side.titleKey, comment: "")
+                var regions: [Region] = []
+                for a in areas where !regions.contains(a.region) { regions.append(a.region) }
+                let zone = (regions.firstIndex(of: area.region) ?? 0) + 1
+                snap.kicker = String(format: NSLocalizedString("pip.kicker", comment: ""), zone, regions.count)
+                snap.title = name(area)
+                snap.side = side(area)
+                let zoneAreas = areas.enumerated().filter { $0.element.region == area.region }
+                snap.surfaces = zoneAreas.map {
+                    PiPSurface(name: side($0.element), active: $0.offset == session.index, done: $0.offset < session.index)
+                }
+                if areas.indices.contains(session.index + 1) {
+                    let next = areas[session.index + 1]
+                    snap.nextTitle = NSLocalizedString("pip.next", comment: "")
+                    snap.next = next.region == area.region ? side(next) : name(next) + " · " + side(next)
+                }
             }
-            let total = Double(max(1, session.plan.totalSeconds))
-            return PiPSnapshot(bigText: "\(Int(ceil(session.remaining)))", label: label,
-                               progress: min(1, session.elapsed / total), paused: session.state == .paused)
+            let left = max(0, Double(session.plan.totalSeconds) - session.elapsed)
+            snap.footer = String(format: NSLocalizedString("pip.left", comment: ""), TimeFormat.clock(Int(ceil(left))))
         case .finished:
-            return PiPSnapshot(bigText: "✓", label: NSLocalizedString("brushing.done", comment: ""),
-                               progress: 1, paused: false)
+            snap.bigText = "✓"
+            snap.title = NSLocalizedString("brushing.done", comment: "")
+            snap.progress = 1
+            snap.finished = true
+            snap.segmentIndex = areas.count
         }
+        return snap
     }
 
     // MARK: Acciones
