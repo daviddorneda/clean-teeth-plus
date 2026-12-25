@@ -76,6 +76,10 @@ final class PiPManager: NSObject, ObservableObject,
         controller?.canStartPictureInPictureAutomaticallyFromInline = auto
     }
 
+    func stop() {
+        if controller?.isPictureInPictureActive == true { controller?.stopPictureInPicture() }
+    }
+
     func setAuto(_ auto: Bool) {
         controller?.canStartPictureInPictureAutomaticallyFromInline = auto
     }

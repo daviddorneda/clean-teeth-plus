@@ -47,12 +47,14 @@ struct BrushView: View {
         .onReceive(pipTicker) { _ in
             pip.push(pipSnapshot())
         }
-        .onChange(of: settings.prefs.autoPiP) { pip.setAuto($0) }
+        .onChange(of: settings.prefs.autoPiP) { _ in updatePiPAuto() }
         .onChange(of: settings.prefs) { _ in
             if session.state == .ready { reload() }
         }
-        .onChange(of: session.state) { _ in
+        .onChange(of: session.state) { state in
             updateIdleTimer()
+            updatePiPAuto()
+            if state == .ready { pip.stop() }
             LiveActivityController.shared.sync(session)
         }
         .onChange(of: session.index) { _ in LiveActivityController.shared.sync(session) }
@@ -188,6 +190,12 @@ struct BrushView: View {
 
     // MARK: Imagen en imagen
 
+    /// La ventana flotante solo se abre sola mientras hay un cepillado en marcha (o en pausa).
+    private func updatePiPAuto() {
+        let active = session.state == .running || session.state == .paused
+        pip.setAuto(settings.prefs.autoPiP && active)
+    }
+
     private func pipSnapshot() -> PiPSnapshot {
         var snap = PiPSnapshot()
         snap.dark = colorScheme == .dark
@@ -258,7 +266,8 @@ struct BrushView: View {
     }
 
     private func setUp() {
-        pip.configure(auto: settings.prefs.autoPiP)
+        pip.configure(auto: false)
+        updatePiPAuto()
         pip.onSetPlaying = { [session] playing in
             Task { @MainActor in
                 switch session.state {

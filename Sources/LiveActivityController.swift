@@ -34,14 +34,45 @@ final class LiveActivityController {
 
     private func makeState(_ session: BrushingSession) -> BrushActivityAttributes.ContentState? {
         guard let area = session.currentArea else { return nil }
-        let remaining = max(0, Double(session.plan.totalSeconds) - session.elapsed)
-        let label = NSLocalizedString(area.region.titleKey, comment: "") + " · "
-            + NSLocalizedString(area.side.titleKey, comment: "")
-        return .init(label: label,
+        let areas = session.plan.areas
+        let totalSeconds = Double(max(1, session.plan.totalSeconds))
+        let remaining = max(0, totalSeconds - session.elapsed)
+        let now = Date()
+
+        func name(_ a: BrushArea) -> String { NSLocalizedString(a.region.titleKey, comment: "") }
+        func side(_ a: BrushArea) -> String { NSLocalizedString(a.side.titleKey, comment: "") }
+
+        var regions: [Region] = []
+        for a in areas where !regions.contains(a.region) { regions.append(a.region) }
+        let zone = (regions.firstIndex(of: area.region) ?? 0) + 1
+        let kicker = String(format: NSLocalizedString("pip.kicker", comment: ""), zone, regions.count)
+
+        let surfaces = areas.enumerated().filter { $0.element.region == area.region }.map {
+            BrushActivityAttributes.Surface(name: side($0.element),
+                                            status: $0.offset == session.index ? 1 : ($0.offset < session.index ? 2 : 0))
+        }
+
+        var next = ""
+        if areas.indices.contains(session.index + 1) {
+            let n = areas[session.index + 1]
+            let text = n.region == area.region ? side(n) : name(n) + " · " + side(n)
+            next = NSLocalizedString("pip.next", comment: "") + ": " + text
+        }
+
+        return .init(label: name(area) + " · " + side(area),
                      areaIndex: session.index + 1,
-                     areaCount: session.plan.areas.count,
-                     end: Date().addingTimeInterval(remaining),
+                     areaCount: areas.count,
+                     end: now.addingTimeInterval(remaining),
                      paused: session.state == .paused,
-                     remaining: remaining)
+                     remaining: remaining,
+                     kicker: kicker,
+                     title: name(area),
+                     side: side(area),
+                     surfaces: surfaces,
+                     next: next,
+                     areaEnd: now.addingTimeInterval(max(0, session.remaining)),
+                     areaRemaining: max(0, session.remaining),
+                     totalStart: now.addingTimeInterval(-session.elapsed),
+                     progress: min(1, session.elapsed / totalSeconds))
     }
 }

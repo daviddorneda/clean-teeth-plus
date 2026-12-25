@@ -4,3 +4,4 @@
 "widget.done" = "Today: done";
 "widget.pending" = "Today: pending";
 "activity.paused" = "Paused";
+"activity.left" = "Left";
