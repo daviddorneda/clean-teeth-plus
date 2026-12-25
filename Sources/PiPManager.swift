@@ -74,15 +74,22 @@ final class PiPManager: NSObject, ObservableObject,
     // MARK: Fotogramas
 
     func push(_ snapshot: PiPSnapshot) {
-        playbackPaused = snapshot.paused
+        // iOS solo vuelve a preguntar si está en pausa cuando se le avisa: sin esto la ventana
+        // se queda congelada en el primer fotograma.
+        if snapshot.paused != playbackPaused {
+            playbackPaused = snapshot.paused
+            controller?.invalidatePlaybackState()
+        }
         guard let buffer = Self.pixelBuffer(for: snapshot) else { return }
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
                                                      imageBuffer: buffer,
                                                      formatDescriptionOut: &format)
         guard let format else { return }
+        // Se marca con la hora de la propia capa: así se muestra aunque iOS la tenga en pausa.
+        let now = layer.controlTimebase.map { CMTimebaseGetTime($0) } ?? CMClockGetTime(CMClockGetHostTimeClock())
         var timing = CMSampleTimingInfo(duration: .invalid,
-                                        presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                        presentationTimeStamp: now,
                                         decodeTimeStamp: .invalid)
         var sample: CMSampleBuffer?
         CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault,
