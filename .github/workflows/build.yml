@@ -63,7 +63,11 @@ jobs:
           SHORT="${GITHUB_SHA::7}"
           git log -1 --format=%B > notes.md
           printf '\nCommit: %s\nBundle ID: %s\n' "$SHORT" "$BUNDLE_ID" >> notes.md
-          gh release create "$TAG" out/CleanTeeth.ipa \
+          cp Resources/Assets.xcassets/AppIcon.appiconset/icon.png out/icon.png
+          REPO="$GITHUB_REPOSITORY" TAG="$TAG" RUN_NUMBER="${{ github.run_number }}" \
+            BUNDLE_ID="$BUNDLE_ID" IPA=out/CleanTeeth.ipa NOTES_FILE=notes.md OUT=out/source.json \
+            python3 tools/make_source.py
+          gh release create "$TAG" out/CleanTeeth.ipa out/source.json out/icon.png \
             --target "$GITHUB_SHA" \
             --title "Build ${{ github.run_number }} ($SHORT)" \
             --notes-file notes.md \
