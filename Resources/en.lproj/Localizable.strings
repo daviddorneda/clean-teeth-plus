@@ -88,3 +88,5 @@
 "settings.reminders.hint" = "Local notifications at the chosen times. If you brushed shortly before (per your latest brushing in Health or the app), that reminder is skipped.";
 "intent.start.title" = "Start brushing";
 "intent.start.description" = "Opens Clean Teeth and starts brushing.";
+"settings.autoPiP" = "Automatic picture in picture";
+"pip.title" = "Picture in picture";

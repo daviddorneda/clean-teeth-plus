@@ -28,6 +28,7 @@ targets:
       path: Config/Info.plist
       properties:
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
         AppGroupID: "group.$(APP_BUNDLE_ID)"
         NSHealthShareUsageDescription: Clean Teeth lee solo tus cepillados de dientes para mostrar tus estadísticas.
         NSHealthUpdateUsageDescription: Clean Teeth guarda en Salud cada cepillado completo (hora y duración).

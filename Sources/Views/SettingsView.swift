@@ -203,6 +203,9 @@ struct SettingsView: View {
             Toggle("settings.sound", isOn: $settings.prefs.soundEnabled)
             Toggle("settings.haptics", isOn: $settings.prefs.hapticsEnabled)
             Toggle("settings.keepScreenOn", isOn: $settings.prefs.keepScreenOn)
+            if PiPManager.isSupported {
+                Toggle("settings.autoPiP", isOn: $settings.prefs.autoPiP)
+            }
         } header: {
             Text("settings.feedback")
         }

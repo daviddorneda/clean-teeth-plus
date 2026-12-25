@@ -88,3 +88,5 @@
 "settings.reminders.hint" = "Notificaciones locales a las horas elegidas. Si ya te has cepillado poco antes (según tu último cepillado en Salud o en la app), ese aviso se omite.";
 "intent.start.title" = "Empezar a cepillarme";
 "intent.start.description" = "Abre Clean Teeth y empieza el cepillado.";
+"settings.autoPiP" = "Imagen en imagen automática";
+"pip.title" = "Imagen en imagen";

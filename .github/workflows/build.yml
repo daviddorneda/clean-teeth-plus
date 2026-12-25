@@ -10,6 +10,9 @@ on:
         required: false
         default: "com.personal.cleanteeth"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -52,7 +55,16 @@ jobs:
           ls out/Payload/CleanTeeth.app/PlugIns
           (cd out && zip -qry CleanTeeth.ipa Payload)
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CleanTeeth-ipa
-          path: out/CleanTeeth.ipa
+      - name: Publicar release con el IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          SHORT="${GITHUB_SHA::7}"
+          git log -1 --format=%B > notes.md
+          printf '\nCommit: %s\nBundle ID: %s\n' "$SHORT" "$BUNDLE_ID" >> notes.md
+          gh release create "$TAG" out/CleanTeeth.ipa \
+            --target "$GITHUB_SHA" \
+            --title "Build ${{ github.run_number }} ($SHORT)" \
+            --notes-file notes.md \
+            --latest

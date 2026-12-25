@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -9,6 +10,7 @@ struct BrushView: View {
     @State private var showSettings = false
     @State private var showDemo = false
     @State private var showStats = false
+    @StateObject private var pip = PiPManager()
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var launch = LaunchRequest.shared
 
@@ -35,7 +37,14 @@ struct BrushView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)
+        .background(alignment: .topLeading) {
+            PiPHostView(layer: pip.layer).frame(width: 4, height: 4)
+        }
         .onAppear(perform: setUp)
+        .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in
+            pip.push(pipSnapshot())
+        }
+        .onChange(of: settings.prefs.autoPiP) { pip.setAuto($0) }
         .onChange(of: settings.prefs) { _ in
             if session.state == .ready { reload() }
         }
@@ -73,6 +82,9 @@ struct BrushView: View {
                 .foregroundStyle(Palette.mint)
             Spacer()
             HStack(spacing: 8) {
+                if PiPManager.isSupported {
+                    CircleIconButton(systemName: "pip.enter", label: "pip.title") { pip.toggle() }
+                }
                 CircleIconButton(systemName: "chart.bar", label: "stats.title") { showStats = true }
                 CircleIconButton(systemName: "gearshape", label: "settings.title") { showSettings = true }
             }
@@ -171,6 +183,28 @@ struct BrushView: View {
         }
     }
 
+    // MARK: Imagen en imagen
+
+    private func pipSnapshot() -> PiPSnapshot {
+        switch session.state {
+        case .ready:
+            return PiPSnapshot(bigText: TimeFormat.clock(session.plan.totalSeconds),
+                               label: "Clean Teeth", progress: 0, paused: true)
+        case .running, .paused:
+            var label = ""
+            if let area = session.currentArea {
+                label = NSLocalizedString(area.region.titleKey, comment: "") + " · "
+                    + NSLocalizedString(area.side.titleKey, comment: "")
+            }
+            let total = Double(max(1, session.plan.totalSeconds))
+            return PiPSnapshot(bigText: "\(Int(ceil(session.remaining)))", label: label,
+                               progress: min(1, session.elapsed / total), paused: session.state == .paused)
+        case .finished:
+            return PiPSnapshot(bigText: "✓", label: NSLocalizedString("brushing.done", comment: ""),
+                               progress: 1, paused: false)
+        }
+    }
+
     // MARK: Acciones
 
     private func primaryTapped() {
@@ -187,6 +221,17 @@ struct BrushView: View {
     }
 
     private func setUp() {
+        pip.configure(auto: settings.prefs.autoPiP)
+        pip.onSetPlaying = { [session] playing in
+            Task { @MainActor in
+                switch session.state {
+                case .ready: if playing { session.start() }
+                case .running: if !playing { session.pause() }
+                case .paused: if playing { session.resume() }
+                case .finished: break
+                }
+            }
+        }
         session.onNextArea = { [settings] in
             Feedback.shared.areaChanged(sound: settings.prefs.soundEnabled,
                                         haptics: settings.prefs.hapticsEnabled)
