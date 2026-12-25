@@ -11,6 +11,8 @@ struct BrushView: View {
     @State private var showDemo = false
     @State private var showStats = false
     @StateObject private var pip = PiPManager()
+    // Un solo temporizador: si se creara en `body`, cada redibujado lo reiniciaría y nunca llegaría a disparar.
+    @State private var pipTicker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var launch = LaunchRequest.shared
 
@@ -41,7 +43,7 @@ struct BrushView: View {
             PiPHostView(layer: pip.layer).frame(width: 4, height: 4)
         }
         .onAppear(perform: setUp)
-        .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(pipTicker) { _ in
             pip.push(pipSnapshot())
         }
         .onChange(of: settings.prefs.autoPiP) { pip.setAuto($0) }
