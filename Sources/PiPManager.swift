@@ -22,6 +22,7 @@ struct PiPSnapshot {
     var pausedText = ""
     var segments = 1
     var segmentIndex = -1
+    var areaProgress = 0.0
     var progress = 0.0
     var paused = false
     var finished = false
@@ -212,13 +213,15 @@ final class PiPManager: NSObject, ObservableObject,
         for i in 0..<n {
             let a0 = start + span * CGFloat(i) + gap / 2
             let a1 = start + span * CGFloat(i + 1) - gap / 2
-            let path = wedge(center: center, inner: 92, outer: 126, start: a0, end: a1)
-            let alpha: CGFloat
-            if s.finished || i < s.segmentIndex { alpha = 0.40 }
-            else if i == s.segmentIndex { alpha = 0.95 }
-            else { alpha = 0.14 }
-            teal.withAlphaComponent(s.paused && i == s.segmentIndex ? 0.55 : alpha).setFill()
-            path.fill()
+            let done = s.finished || i < s.segmentIndex
+            teal.withAlphaComponent(done ? 0.55 : 0.13).setFill()
+            wedge(center: center, inner: 92, outer: 126, start: a0, end: a1).fill()
+            if i == s.segmentIndex && !s.finished {
+                // El segmento actual se va llenando según avanza la cara, como en la app.
+                let end = a0 + (a1 - a0) * CGFloat(max(0.02, min(1, s.areaProgress)))
+                teal.withAlphaComponent(s.paused ? 0.6 : 1).setFill()
+                wedge(center: center, inner: 92, outer: 126, start: a0, end: end).fill()
+            }
         }
         let track = UIBezierPath(arcCenter: center, radius: 141, startAngle: 0, endAngle: .pi * 2, clockwise: true)
         track.lineWidth = 10

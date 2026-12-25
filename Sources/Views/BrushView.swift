@@ -209,6 +209,9 @@ struct BrushView: View {
             snap.paused = session.state == .paused
             snap.pausedText = NSLocalizedString("pip.paused", comment: "")
             snap.segmentIndex = session.index
+            if let area = session.currentArea, area.seconds > 0 {
+                snap.areaProgress = 1 - session.remaining / Double(area.seconds)
+            }
             snap.progress = min(1, session.elapsed / total)
             if let area = session.currentArea {
                 var regions: [Region] = []

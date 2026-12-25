@@ -2,14 +2,15 @@ import AVFoundation
 import UIKit
 
 /// Sonido y vibración. La sesión de audio es `.playback` con `mixWithOthers`:
-/// suena aunque el iPhone esté en silencio (manda el botón del altavoz de la app)
-/// y no corta tu música/podcast.
+/// suena aunque el iPhone esté en silencio (manda el botón del altavoz de la app).
+/// Mientras suena un aviso se añade `duckOthers`: tu música baja de volumen y luego vuelve sola.
 @MainActor
 final class Feedback {
     static let shared = Feedback()
 
     private var nextPlayer: AVAudioPlayer?
     private var donePlayer: AVAudioPlayer?
+    private var restoreTask: Task<Void, Never>?
 
     private init() {
         Self.activateSession()
@@ -41,16 +42,28 @@ final class Feedback {
     }
 
     private func play(_ player: AVAudioPlayer?) {
-        // Se reactiva por si una llamada u otra app interrumpió la sesión.
-        Self.activateSession()
-        player?.volume = 1
-        player?.currentTime = 0
-        player?.play()
+        guard let player else { return }
+        // Baja la música mientras suena el aviso (y reactiva la sesión por si una llamada la interrumpió).
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: AudioConfig.duckOptions)
+        try? session.setActive(true)
+        player.volume = 1
+        player.currentTime = 0
+        player.play()
+
+        // Al acabar el aviso se quita el "duck" y la música recupera el volumen.
+        restoreTask?.cancel()
+        let wait = UInt64((player.duration + 0.35) * 1_000_000_000)
+        restoreTask = Task {
+            try? await Task.sleep(nanoseconds: wait)
+            guard !Task.isCancelled else { return }
+            Self.activateSession()
+        }
     }
 }
 
-/// Opciones comunes de la sesión de audio. Sin `mixWithOthers` la imagen en imagen es más fiable,
-/// pero tu música se pausa mientras la app suena.
+/// Opciones de la sesión de audio: mezclar con tu música y, durante un aviso, bajarle el volumen.
 enum AudioConfig {
-    static let options: AVAudioSession.CategoryOptions = []
+    static let options: AVAudioSession.CategoryOptions = [.mixWithOthers]
+    static let duckOptions: AVAudioSession.CategoryOptions = [.mixWithOthers, .duckOthers]
 }
