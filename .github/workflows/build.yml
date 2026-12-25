@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.personal.cleanteeth' }}
     steps:
