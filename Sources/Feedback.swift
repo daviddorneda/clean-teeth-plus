@@ -19,7 +19,7 @@ final class Feedback {
 
     private static func activateSession() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? session.setCategory(.playback, mode: .default, options: AudioConfig.options)
         try? session.setActive(true)
     }
 
@@ -47,4 +47,10 @@ final class Feedback {
         player?.currentTime = 0
         player?.play()
     }
+}
+
+/// Opciones comunes de la sesión de audio. Sin `mixWithOthers` la imagen en imagen es más fiable,
+/// pero tu música se pausa mientras la app suena.
+enum AudioConfig {
+    static let options: AVAudioSession.CategoryOptions = []
 }

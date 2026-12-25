@@ -9,6 +9,7 @@ struct PiPSnapshot {
     var label: String
     var progress: Double
     var paused: Bool
+    var debug: String = ""
 }
 
 /// Imagen en imagen: dibuja el temporizador como vídeo (un fotograma cada medio segundo)
@@ -19,7 +20,8 @@ final class PiPManager: NSObject, ObservableObject,
 
     let layer = AVSampleBufferDisplayLayer()
     private var controller: AVPictureInPictureController?
-    private var playbackPaused = true
+    private var playbackPaused = false
+    private var frameCount = 0
 
     /// Lo llama la ventana flotante al pulsar play/pausa.
     var onSetPlaying: ((Bool) -> Void)?
@@ -46,7 +48,7 @@ final class PiPManager: NSObject, ObservableObject,
         guard Self.isSupported else { return }
         if controller == nil {
             let audio = AVAudioSession.sharedInstance()
-            try? audio.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try? audio.setCategory(.playback, mode: .default, options: AudioConfig.options)
             try? audio.setActive(true)
             let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer,
                                                                     playbackDelegate: self)
@@ -80,7 +82,10 @@ final class PiPManager: NSObject, ObservableObject,
             playbackPaused = snapshot.paused
             controller?.invalidatePlaybackState()
         }
-        guard let buffer = Self.pixelBuffer(for: snapshot) else { return }
+        frameCount += 1
+        var shown = snapshot
+        shown.debug = "f\(frameCount) \(layer.status.rawValue) pip:\(controller?.isPictureInPictureActive == true ? 1 : 0)"
+        guard let buffer = Self.pixelBuffer(for: shown) else { return }
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
                                                      imageBuffer: buffer,
@@ -175,6 +180,12 @@ final class PiPManager: NSObject, ObservableObject,
             .font: UIFont.systemFont(ofSize: 26, weight: .semibold),
             .foregroundColor: UIColor(white: 1, alpha: 0.75)
         ]
+        let debugAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.monospacedSystemFont(ofSize: 16, weight: .regular),
+            .foregroundColor: UIColor(white: 1, alpha: 0.4)
+        ]
+        NSAttributedString(string: s.debug, attributes: debugAttrs).draw(at: CGPoint(x: 12, y: size.height - 28))
+
         let label = NSAttributedString(string: s.label, attributes: labelAttrs)
         let labelSize = label.size()
         let maxWidth: CGFloat = 230

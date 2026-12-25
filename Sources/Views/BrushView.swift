@@ -189,7 +189,7 @@ struct BrushView: View {
         switch session.state {
         case .ready:
             return PiPSnapshot(bigText: TimeFormat.clock(session.plan.totalSeconds),
-                               label: "Clean Teeth", progress: 0, paused: true)
+                               label: "Clean Teeth", progress: 0, paused: false)
         case .running, .paused:
             var label = ""
             if let area = session.currentArea {
