@@ -46,6 +46,9 @@ struct BrushSummary {
     let last7: Int
     let perDay: [DayCount]   // últimos 7 días, del más antiguo al más reciente
     let last: Date?
+    /// Hay algún cepillado hoy antes de las 15:00 (mañana) o a partir de las 15:00 (noche).
+    let morningDone: Bool
+    let nightDone: Bool
 
     init(dates: [Date], now: Date = Date(), calendar: Calendar = .current) {
         let start = calendar.startOfDay(for: now)
@@ -56,6 +59,9 @@ struct BrushSummary {
 
         today = counts[start] ?? 0
         last = dates.max()
+        let todays = dates.filter { calendar.isDate($0, inSameDayAs: start) }
+        morningDone = todays.contains { calendar.component(.hour, from: $0) < 15 }
+        nightDone = todays.contains { calendar.component(.hour, from: $0) >= 15 }
 
         var current = 0
         var cursor = counts[start] != nil ? start : day(1)

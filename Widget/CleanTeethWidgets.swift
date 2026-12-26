@@ -154,14 +154,22 @@ struct StreakWidgetView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Dos puntos: mañana y noche de hoy.
+    /// Mañana (sol saliente) y noche (luna) de hoy: un punto con su icono debajo.
     private func goalDots(size: CGFloat) -> some View {
-        HStack(spacing: 4) {
-            ForEach(0..<dailyGoal, id: \.self) { i in
-                Circle()
-                    .fill(i < s.today ? Palette.mint : Color.secondary.opacity(0.3))
-                    .frame(width: size, height: size)
-            }
+        HStack(spacing: size * 0.6) {
+            slot(done: s.morningDone, symbol: "sunrise.fill", color: .orange, size: size)
+            slot(done: s.nightDone, symbol: "moon.fill", color: Palette.blue, size: size)
+        }
+    }
+
+    private func slot(done: Bool, symbol: String, color: Color, size: CGFloat) -> some View {
+        VStack(spacing: 3) {
+            Circle()
+                .fill(done ? Palette.mint : Color.secondary.opacity(0.3))
+                .frame(width: size, height: size)
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.95, weight: .semibold))
+                .foregroundStyle(done ? color : Color.secondary.opacity(0.6))
         }
     }
 
