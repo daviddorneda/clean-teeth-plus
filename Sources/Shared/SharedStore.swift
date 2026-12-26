@@ -45,6 +45,7 @@ struct BrushSummary {
     let streak: Int
     let last7: Int
     let perDay: [DayCount]   // últimos 7 días, del más antiguo al más reciente
+    let last: Date?
 
     init(dates: [Date], now: Date = Date(), calendar: Calendar = .current) {
         let start = calendar.startOfDay(for: now)
@@ -54,6 +55,7 @@ struct BrushSummary {
         for d in dates { counts[calendar.startOfDay(for: d), default: 0] += 1 }
 
         today = counts[start] ?? 0
+        last = dates.max()
 
         var current = 0
         var cursor = counts[start] != nil ? start : day(1)

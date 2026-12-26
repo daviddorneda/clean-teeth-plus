@@ -5,3 +5,9 @@
 "widget.pending" = "Hoy: pendiente";
 "activity.paused" = "En pausa";
 "activity.left" = "Quedan";
+"widget.today" = "Hoy";
+"widget.last7" = "Últimos 7 días";
+"widget.never" = "Aún sin cepillados";
+"widget.lastToday" = "Último: hoy %@";
+"widget.lastYesterday" = "Último: ayer %@";
+"widget.lastOn" = "Último: %@";

@@ -5,3 +5,9 @@
 "widget.pending" = "Today: pending";
 "activity.paused" = "Paused";
 "activity.left" = "Left";
+"widget.today" = "Today";
+"widget.last7" = "Last 7 days";
+"widget.never" = "No brushings yet";
+"widget.lastToday" = "Last: today %@";
+"widget.lastYesterday" = "Last: yesterday %@";
+"widget.lastOn" = "Last: %@";

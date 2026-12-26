@@ -41,76 +41,137 @@ struct StreakProvider: TimelineProvider {
 private extension View {
     @ViewBuilder
     func widgetBackground() -> some View {
+        let fill = LinearGradient(colors: [Palette.teal.opacity(0.28), Palette.mint.opacity(0.10)],
+                                  startPoint: .topLeading, endPoint: .bottomTrailing)
         if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { Color(.systemBackground) }
+            containerBackground(for: .widget) {
+                ZStack { Color(.systemBackground); fill }
+            }
         } else {
-            background(Color(.systemBackground))
+            background(ZStack { Color(.systemBackground); fill })
         }
     }
 }
+
+/// Objetivo diario: mañana y noche.
+private let dailyGoal = 2
 
 struct StreakWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: StreakEntry
 
+    private var s: BrushSummary { entry.summary }
+
     var body: some View {
         switch family {
         case .accessoryCircular:
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 0) {
-                    Text(verbatim: "🦷").font(.system(size: 14))
-                    Text(verbatim: "\(entry.summary.streak)").font(.system(size: 20, weight: .bold, design: .rounded))
-                }
+            Gauge(value: Double(min(s.today, dailyGoal)), in: 0...Double(dailyGoal)) {
+                Text(verbatim: "🦷")
+            } currentValueLabel: {
+                Text(verbatim: "\(s.streak)")
             }
+            .gaugeStyle(.accessoryCircularCapacity)
         case .accessoryRectangular:
-            VStack(alignment: .leading) {
-                Text(verbatim: "🦷 \(entry.summary.streak)").font(.headline)
-                Text(entry.summary.today > 0 ? "widget.done" : "widget.pending").font(.caption)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(verbatim: "🦷")
+                    Text(verbatim: "\(s.streak)").font(.headline)
+                    Text("widget.streakDays").font(.caption)
+                }
+                HStack(spacing: 4) {
+                    Text("widget.today").font(.caption.weight(.semibold))
+                    goalDots(size: 9)
+                }
+                Text(lastText).font(.caption2).foregroundStyle(.secondary)
             }
         case .systemMedium:
-            HStack(spacing: 18) {
-                streak
-                week
+            HStack(spacing: 16) {
+                streakBlock
+                Divider()
+                weekBlock
             }
             .padding()
             .widgetBackground()
         default:
-            streak
+            streakBlock
                 .padding()
                 .widgetBackground()
         }
     }
 
-    private var streak: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: "🦷").font(.title2)
-            Text(verbatim: "\(entry.summary.streak)")
-                .font(.system(size: 44, weight: .bold, design: .rounded))
-                .foregroundStyle(Palette.mint)
-            Text("widget.streakDays").font(.caption).foregroundStyle(.secondary)
-            Spacer(minLength: 2)
-            Text(entry.summary.today > 0 ? "widget.done" : "widget.pending")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(entry.summary.today > 0 ? Palette.mint : .secondary)
+    // MARK: Bloques
+
+    private var streakBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: "🦷").font(.title3)
+                Spacer()
+                goalDots(size: 14)
+            }
+            Spacer(minLength: 0)
+            Text(verbatim: "\(s.streak)")
+                .font(.system(size: 46, weight: .bold, design: .rounded))
+                .foregroundStyle(s.streak > 0 ? Palette.mint : .secondary)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text("widget.streakDays")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 6)
+            Text(lastText)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var week: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            ForEach(entry.summary.perDay) { day in
-                VStack(spacing: 4) {
-                    Circle()
-                        .fill(day.count > 0 ? Palette.teal : Color.secondary.opacity(0.25))
-                        .frame(width: 16, height: 16)
-                    Text(verbatim: day.date.formatted(.dateTime.weekday(.narrow)))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+    private var weekBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("widget.last7").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Text(verbatim: "\(s.last7)").font(.caption.weight(.bold)).foregroundStyle(Palette.teal)
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(s.perDay) { day in
+                    VStack(spacing: 4) {
+                        Capsule()
+                            .fill(day.count > 0 ? Palette.teal : Color.secondary.opacity(0.22))
+                            .frame(height: 8 + CGFloat(min(day.count, dailyGoal)) * 18)
+                        Text(verbatim: day.date.formatted(.dateTime.weekday(.narrow)))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Dos puntos: mañana y noche de hoy.
+    private func goalDots(size: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            ForEach(0..<dailyGoal, id: \.self) { i in
+                Circle()
+                    .fill(i < s.today ? Palette.mint : Color.secondary.opacity(0.3))
+                    .frame(width: size, height: size)
+            }
+        }
+    }
+
+    private var lastText: LocalizedStringKey {
+        guard let last = s.last else { return "widget.never" }
+        let calendar = Calendar.current
+        let time = last.formatted(date: .omitted, time: .shortened)
+        if calendar.isDateInToday(last) { return "widget.lastToday \(time)" }
+        if calendar.isDateInYesterday(last) { return "widget.lastYesterday \(time)" }
+        return "widget.lastOn \(last.formatted(.dateTime.day().month(.abbreviated)))"
     }
 }
 
