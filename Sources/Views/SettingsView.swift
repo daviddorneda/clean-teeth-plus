@@ -201,6 +201,20 @@ struct SettingsView: View {
     private var feedbackSection: some View {
         Section {
             Toggle("settings.sound", isOn: $settings.prefs.soundEnabled)
+            Toggle("settings.voice", isOn: $settings.prefs.voiceEnabled)
+            Stepper(value: $settings.prefs.countdownSeconds, in: 0...10) {
+                HStack {
+                    Text("settings.countdown")
+                    Spacer()
+                    if settings.prefs.countdownSeconds == 0 {
+                        Text("settings.none").foregroundStyle(.secondary)
+                    } else {
+                        Text(verbatim: "\(settings.prefs.countdownSeconds) s")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+            }
             Toggle("settings.haptics", isOn: $settings.prefs.hapticsEnabled)
             Toggle("settings.keepScreenOn", isOn: $settings.prefs.keepScreenOn)
             if PiPManager.isSupported {

@@ -113,6 +113,8 @@ struct Preferences: Codable, Equatable {
     var keepScreenOn: Bool = true
     var saveToHealth: Bool = true
     var autoPiP: Bool = true
+    var voiceEnabled: Bool = true
+    var countdownSeconds: Int = 3
     var reminders = ReminderConfig()
     var appearance: Appearance = .system
 
@@ -135,6 +137,8 @@ struct Preferences: Codable, Equatable {
         keepScreenOn = try c.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? d.keepScreenOn
         saveToHealth = try c.decodeIfPresent(Bool.self, forKey: .saveToHealth) ?? d.saveToHealth
         autoPiP = try c.decodeIfPresent(Bool.self, forKey: .autoPiP) ?? d.autoPiP
+        voiceEnabled = try c.decodeIfPresent(Bool.self, forKey: .voiceEnabled) ?? d.voiceEnabled
+        countdownSeconds = try c.decodeIfPresent(Int.self, forKey: .countdownSeconds) ?? d.countdownSeconds
         reminders = try c.decodeIfPresent(ReminderConfig.self, forKey: .reminders) ?? d.reminders
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? d.appearance
     }

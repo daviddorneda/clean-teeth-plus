@@ -11,6 +11,8 @@ struct BrushView: View {
     @State private var showDemo = false
     @State private var showStats = false
     @StateObject private var pip = PiPManager()
+    @State private var countdown: Int?
+    @State private var countdownTask: Task<Void, Never>?
     // Un solo temporizador: si se creara en `body`, cada redibujado lo reiniciaría y nunca llegaría a disparar.
     @State private var pipTicker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
     @Environment(\.scenePhase) private var scenePhase
@@ -112,6 +114,16 @@ struct BrushView: View {
     @ViewBuilder
     private var ringCenter: some View {
         switch session.state {
+        case .ready where countdown != nil:
+            VStack(spacing: 2) {
+                Text(verbatim: "\(countdown ?? 0)")
+                    .font(.system(size: 72, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.mint)
+                Text("brushing.getReady")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         case .ready:
             VStack(spacing: 2) {
                 Text(verbatim: TimeFormat.clock(session.plan.totalSeconds))
@@ -172,6 +184,7 @@ struct BrushView: View {
     }
 
     private var primaryIcon: String {
+        if countdown != nil { return "stop.fill" }
         switch session.state {
         case .ready, .paused: return "play.fill"
         case .running: return "pause.fill"
@@ -254,7 +267,7 @@ struct BrushView: View {
 
     private func primaryTapped() {
         switch session.state {
-        case .ready: session.start()
+        case .ready: if countdown != nil { cancelCountdown() } else { startBrushing() }
         case .running: session.pause()
         case .paused: session.resume()
         case .finished: reload()
@@ -262,29 +275,74 @@ struct BrushView: View {
     }
 
     private func reload() {
+        cancelCountdown()
         session.load(plan: settings.prefs.makePlan())
+    }
+
+    // MARK: Inicio con cuenta atrás y voz
+
+    private func speechText(_ area: BrushArea) -> String {
+        NSLocalizedString(area.region.titleKey, comment: "") + ", " + NSLocalizedString(area.side.titleKey, comment: "")
+    }
+
+    /// Empieza el cepillado: anuncia la primera zona y espera la cuenta atrás configurada.
+    private func startBrushing() {
+        guard countdown == nil, session.state == .ready else { return }
+        if settings.prefs.soundEnabled, settings.prefs.voiceEnabled, let area = session.currentArea {
+            Feedback.shared.speak(speechText(area))
+        }
+        let seconds = settings.prefs.countdownSeconds
+        guard seconds > 0 else { session.start(); return }
+        countdownTask = Task { @MainActor in
+            var left = seconds
+            while left > 0 {
+                countdown = left
+                if settings.prefs.hapticsEnabled { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+                left -= 1
+            }
+            countdown = nil
+            countdownTask = nil
+            session.start()
+        }
+    }
+
+    private func cancelCountdown() {
+        guard countdown != nil || countdownTask != nil else { return }
+        countdownTask?.cancel()
+        countdownTask = nil
+        countdown = nil
+        Feedback.shared.stopSpeaking()
     }
 
     private func setUp() {
         pip.configure(auto: false)
         updatePiPAuto()
-        pip.onSetPlaying = { [session] playing in
+        pip.onSetPlaying = { playing in
             Task { @MainActor in
                 switch session.state {
-                case .ready: if playing { session.start() }
+                case .ready: if playing { startBrushing() }
                 case .running: if !playing { session.pause() }
                 case .paused: if playing { session.resume() }
                 case .finished: break
                 }
             }
         }
-        session.onNextArea = { [settings] in
+        session.onNextArea = { [settings, session] in
             Feedback.shared.areaChanged(sound: settings.prefs.soundEnabled,
                                         haptics: settings.prefs.hapticsEnabled)
+            if settings.prefs.soundEnabled, settings.prefs.voiceEnabled, let area = session.currentArea {
+                Feedback.shared.speak(NSLocalizedString(area.region.titleKey, comment: "") + ", "
+                                      + NSLocalizedString(area.side.titleKey, comment: ""))
+            }
         }
         session.onFinish = { [settings, session] in
             Feedback.shared.finished(sound: settings.prefs.soundEnabled,
                                      haptics: settings.prefs.hapticsEnabled)
+            if settings.prefs.soundEnabled, settings.prefs.voiceEnabled {
+                Feedback.shared.speak(NSLocalizedString("brushing.done", comment: ""))
+            }
             // Solo las sesiones completas de esta pantalla (la demo no pasa por aquí).
             if settings.prefs.saveToHealth {
                 let plan = session.plan
@@ -305,7 +363,7 @@ struct BrushView: View {
         guard launch.startRequested else { return }
         launch.startRequested = false
         if session.state == .finished { reload() }
-        if session.state == .ready { session.start() }
+        if session.state == .ready { startBrushing() }
     }
 
     /// Reprograma los avisos; si tienes Salud activo, usa tu último cepillado real para omitir el aviso ya cubierto.

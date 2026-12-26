@@ -96,3 +96,7 @@
 "pip.paused" = "Paused";
 "pip.ready" = "Ready to brush";
 "pip.duration" = "Duration %@";
+"settings.voice" = "Announce zone by voice";
+"settings.countdown" = "Start countdown";
+"settings.none" = "None";
+"brushing.getReady" = "Get ready";

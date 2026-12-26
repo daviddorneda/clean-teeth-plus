@@ -96,3 +96,7 @@
 "pip.paused" = "En pausa";
 "pip.ready" = "Listo para cepillarte";
 "pip.duration" = "Duración %@";
+"settings.voice" = "Anunciar zona con voz";
+"settings.countdown" = "Cuenta atrás inicial";
+"settings.none" = "Sin";
+"brushing.getReady" = "Prepárate";
